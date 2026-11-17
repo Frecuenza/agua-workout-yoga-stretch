@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/rutina.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
+import '../utils/image_url.dart';
 
 class RutinaFormScreen extends StatefulWidget {
   final Rutina? rutina;
@@ -186,7 +187,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(16),
                       child: Image.network(
-                        _fotoPath!,
+                        imageUrl(_fotoPath!),
                         fit: BoxFit.cover,
                         width: 400,
                         height: 400,

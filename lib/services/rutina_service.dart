@@ -30,7 +30,24 @@ class RutinaService with ChangeNotifier {
   }
 
   Future<void> addRutina(Rutina rutina) async {
-    _rutinas.add(rutina);
+    _rutinas.insert(0, rutina);
+    await _save();
+    notifyListeners();
+  }
+
+  // Reordena las rutinas según el orden de IDs dado (arrastrar y soltar).
+  // Las rutinas no incluidas en orderedIds conservan su posición.
+  Future<void> reorderRutinas(List<String> orderedIds) async {
+    final porId = {for (final r in _rutinas) r.id: r};
+    final reordenadas = <Rutina>[];
+    for (final id in orderedIds) {
+      final r = porId[id];
+      if (r != null) reordenadas.add(r);
+    }
+    int i = 0;
+    _rutinas = _rutinas
+        .map((r) => orderedIds.contains(r.id) ? reordenadas[i++] : r)
+        .toList();
     await _save();
     notifyListeners();
   }

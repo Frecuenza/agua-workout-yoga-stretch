@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'rutina_list_screen.dart';
 import 'workout_list_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -10,11 +11,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _indice = 0;
+  int _indice = 0; // Workouts por defecto
 
   static const _paginas = [
-    RutinaListScreen(),
     WorkoutListScreen(),
+    RutinaListScreen(),
+    SettingsScreen(),
   ];
 
   @override
@@ -26,12 +28,16 @@ class _HomeScreenState extends State<HomeScreen> {
         onDestinationSelected: (i) => setState(() => _indice = i),
         destinations: const [
           NavigationDestination(
+            icon: Icon(Icons.fitness_center),
+            label: 'Workouts',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.format_list_bulleted),
             label: 'Rutinas',
           ),
           NavigationDestination(
-            icon: Icon(Icons.fitness_center),
-            label: 'Workouts',
+            icon: Icon(Icons.settings),
+            label: 'Config.',
           ),
         ],
       ),
