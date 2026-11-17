@@ -1,17 +1,158 @@
-# yoga_app
+# Workout App
 
-A new Flutter project.
+Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agruparlas en **workouts**. Sirve para cualquier disciplina: yoga, entrenamiento de fuerza, cardio, etc. Funciona en **Android** y en **Web** (Chrome).
 
-## Getting Started
+## Características
 
-This project is a starting point for a Flutter application.
+- **Rutinas** (CRUD completo): nombre, duración (con selector rápido MIN/SEG), repeticiones, URL de foto y descripción en **Markdown**.
+  - Al guardar, es obligatorio ingresar **duración o repeticiones** (al menos una).
+  - La descripción se muestra formateada por defecto; al tocar "Editar" se ve el código Markdown y el botón ojo 👁️ permite previsualizar.
+- **Workouts** (CRUD completo): nombre, descripción Markdown y selección múltiple de rutinas.
+  - Una rutina puede pertenecer a **varios workouts**.
+  - Se pueden agregar rutinas a workouts desde la lista (botón ➕) o desde el formulario de la rutina.
+  - Al eliminar una rutina, también se quita de todos los workouts.
+- **Búsqueda y filtros** en la lista de rutinas:
+  - Buscador en vivo (sin presionar Enter) por nombre de rutina o de workout.
+  - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
+- **Persistencia local** con `shared_preferences` (JSON). No requiere backend.
+- Imagen con **frame 1:1** (400×400) centrado en el formulario.
 
-A few resources to get you started if this is your first Flutter project:
+## Requisitos
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+| Herramienta | Versión |
+| --- | --- |
+| Flutter | 3.50.0 (canal `stable`) |
+| Dart | SDK `^3.14.0` |
+| Java (para Android) | JDK 17 |
+| Android SDK | API 36 (compileSdk) |
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Verificá tu entorno con:
+
+```bash
+flutter --version
+flutter doctor -v
+```
+
+> **Nota:** se usa el canal `stable`. El canal `master` presentó un crash del compilador Dart durante el desarrollo de este prototipo.
+
+## Instalación
+
+```bash
+cd /home/dx/Projects/yoga_app
+flutter pub get
+```
+
+## Ejecutar la app
+
+### En Android (dispositivo o emulador)
+
+Listá los dispositivos conectados:
+
+```bash
+flutter devices
+```
+
+Y ejecutá:
+
+```bash
+flutter run
+```
+
+O para un dispositivo específico:
+
+```bash
+flutter run -d <device-id>
+```
+
+> Para compilar el APK de release: `flutter build apk --release`
+
+### En Web / Chrome (recomendado para revisión rápida)
+
+```bash
+flutter run -d chrome
+```
+
+O generá el build estático y servilo:
+
+```bash
+flutter build web
+python3 -m http.server 8080 --directory build/web
+```
+
+Luego abrí **http://localhost:8080** en el navegador.
+
+## Estructura del proyecto
+
+```
+lib/
+├── main.dart                          # Entry point + MultiProvider (RutinaService, WorkoutService)
+├── models/
+│   ├── rutina.dart                    # Modelo Rutina + toJson/fromJson
+│   └── workout.dart                   # Modelo Workout + copyWith + toJson/fromJson
+├── services/
+│   ├── rutina_service.dart            # CRUD de rutinas en SharedPreferences
+│   └── workout_service.dart           # CRUD de workouts + gestión de pertenencias
+└── screens/
+    ├── home_screen.dart               # Navegación inferior (Rutinas / Workouts)
+    ├── rutina_list_screen.dart        # Lista, búsqueda y filtro múltiple
+    ├── rutina_form_screen.dart        # Alta/edición de rutina
+    ├── workout_list_screen.dart       # Lista de workouts
+    └── workout_form_screen.dart       # Alta/edición de workout
+```
+
+## Modelo de datos
+
+### Rutina
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | `String` | Identificador único (timestamp) |
+| `nombre` | `String` | Nombre de la rutina (requerido) |
+| `duracion` | `int` | Valor numérico tal cual se ingresó |
+| `esSegundos` | `bool` | `false` = minutos, `true` = segundos |
+| `repeticiones` | `int` | Cantidad de repeticiones (0 si no se usa) |
+| `fotoPath` | `String?` | URL de la imagen |
+| `description` | `String?` | Texto en Markdown |
+| `fechaCreacion` | `DateTime` | Fecha de creación |
+
+### Workout
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | `String` | Identificador único (timestamp) |
+| `nombre` | `String` | Nombre del workout (requerido) |
+| `descripcion` | `String?` | Texto en Markdown |
+| `rutinaIds` | `List<String>` | IDs de las rutinas incluidas |
+| `fechaCreacion` | `DateTime` | Fecha de creación |
+
+## Persistencia
+
+Los datos se guardan localmente como JSON en `shared_preferences`:
+
+| Clave | Contenido |
+| --- | --- |
+| `workout_rutinas` | Lista de rutinas |
+| `workout_workouts` | Lista de workouts |
+
+Al ser almacenamiento local del dispositivo/navegador, **no hay sincronización entre plataformas**. Borrar los datos de la app reinicia el contenido.
+
+## Dependencias principales
+
+- `provider` — manejo de estado (`ChangeNotifier` + `Consumer`).
+- `shared_preferences` — persistencia local.
+- `flutter_markdown` — renderizado de Markdown.
+- `image_picker` / `path_provider` — soporte para imágenes (la UI actual usa URL).
+
+## Comandos útiles
+
+```bash
+flutter pub get          # Instalar dependencias
+flutter analyze          # Analizar el código
+flutter build web        # Compilar para web
+flutter build apk        # Compilar APK de Android
+flutter clean            # Limpiar artefactos de build
+```
+
+## Repositorio
+
+`git@gitlab.com:tool-a/rutina-workout.git`
