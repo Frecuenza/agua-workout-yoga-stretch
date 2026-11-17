@@ -498,7 +498,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                       controller: _duracionController,
                       decoration: const InputDecoration(
                         border: UnderlineInputBorder(),
-                        labelText: 'Duración (segundos)',
+                        labelText: 'Duración',
                         suffixText: 'seg',
                       ),
                       keyboardType: TextInputType.number,
