@@ -28,7 +28,7 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
 - **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. En "Config." → "Lectura en voz alta" se elige qué se lee: **ninguno**, **solo título**, **solo descripción** o **título y descripción** (los marcadores Markdown se ignoran). Si activás **"Leer instrucciones"** en Config., al iniciar cada paso se lee su **texto y duración/repeticiones** (por ejemplo: "Inhala, 10 segundos") y el **conteo recién arranca cuando termina la lectura** (se muestra "Escuchando…"). Es un ajuste independiente y usa el mismo idioma del dispositivo; sin él, durante el ejercicio no se lee nada.
 - **Ajustes de ejecución** en "Config." (mínimo 1 segundo, 3 por defecto ambos):
   - **Intervalo de repeticiones**: segundos entre repeticiones; aplica a instrucciones por repeticiones y a rutinas configuradas por repeticiones.
-  - **Segundos de conteo**: cuántos segundos antes del final aparece el contador grande y suena el aviso; aplica a instrucciones de tiempo y a rutinas con duración.
+  - **Segundos de conteo**: cuántos segundos antes del final aparece el contador grande y suena el aviso; aplica a instrucciones de tiempo, rutinas con duración y también a la **Preparación** y a los **Descansos** (en 0 suena el pitido final).
 - **Modo noche**: se activa desde la pestaña "Config." y se guarda la preferencia.
 - **Persistencia local** con `shared_preferences` (JSON). No requiere backend.
 - Imagen con **frame 1:1** (400×400) centrado en el formulario.
@@ -182,7 +182,7 @@ Los datos se guardan localmente como JSON en `shared_preferences`:
 | `modo_noche` | Preferencia de tema oscuro (`bool`) |
 | `descanso_global_segundos` | Descanso por defecto entre rutinas (`int`, 30 por defecto) |
 | `intervalo_repeticiones_segundos` | Segundos entre repeticiones; aplica a instrucciones y rutinas por repeticiones (`int`, 3 por defecto) |
-| `segundos_conteo_aviso` | Segundos antes del final para el aviso y el contador grande; aplica a instrucciones y rutinas con duración (`int`, 3 por defecto) |
+| `segundos_conteo_aviso` | Segundos antes del final para el aviso y el contador grande; aplica a instrucciones, rutinas con duración, preparación y descansos (`int`, 3 por defecto) |
 | `leer_instrucciones` | Lee el texto y la duración/repeticiones de cada paso (`bool`, `false` por defecto) |
 | `lectura_voz` | Qué se lee: `ninguno`, `titulo`, `descripcion` o `ambos` (`titulo` por defecto; migra el antiguo `leer_descripcion_voz`) |
 

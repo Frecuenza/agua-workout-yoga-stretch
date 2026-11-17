@@ -230,7 +230,7 @@ class SettingsScreen extends StatelessWidget {
                 title: const Text('Segundos de conteo'),
                 subtitle: Text(
                   'Aviso a ${config.segundosConteo} seg del final '
-                  '(instrucciones y rutinas)',
+                  '(instrucciones, rutinas, preparación y descansos)',
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarConteo(context, config),

@@ -368,12 +368,20 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       _descansoRestante = _descansoSegundos;
     });
     _leerEnVozAlta();
+    if (_descansoSegundos <= _segundosConteo) _beeps.aviso();
     _descansoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _descansoRestante == null) return;
       if (_descansoRestante! <= 1) {
-        _avanzar();
+        _descansoTimer?.cancel();
+        setState(() => _descansoRestante = 0);
+        _beeps.fin();
+        _descansoTimer = Timer(const Duration(milliseconds: 700), () {
+          if (mounted) _avanzar();
+        });
       } else {
-        setState(() => _descansoRestante = _descansoRestante! - 1);
+        final nuevo = _descansoRestante! - 1;
+        setState(() => _descansoRestante = nuevo);
+        if (nuevo == _segundosConteo) _beeps.aviso();
       }
     });
   }
@@ -576,151 +584,180 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       return Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Row(
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
                   children: [
-                    const Icon(
-                      Icons.self_improvement,
-                      size: 28,
-                      color: Color(0xFF6B8E5A),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _preparando ? 'Preparación' : 'Descanso',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      _formatear(_descansoRestante ?? 0),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: size.width - 48,
-                        maxHeight: size.height * 0.38,
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: tieneImagen
-                            ? Image.network(
-                                imageUrl(siguiente.fotoPath!),
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
-                                      Icons.broken_image,
-                                      size: 100,
-                                      color: Colors.white38,
-                                    ),
-                              )
-                            : const Icon(
-                                Icons.fitness_center,
-                                size: 140,
-                                color: Colors.white24,
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-                Text(
-                  _preparando ? 'PRIMER EJERCICIO' : 'SIGUIENTE',
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  siguiente.nombre,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                if (siguiente.description != null &&
-                    siguiente.description!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 110),
-                    child: SingleChildScrollView(
-                      child: MarkdownBody(
-                        data: siguiente.description!,
-                        styleSheet: MarkdownStyleSheet(
-                          p: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                          ),
-                          h1: const TextStyle(
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.self_improvement,
+                          size: 28,
+                          color: Color(0xFF6B8E5A),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _preparando ? 'Preparación' : 'Descanso',
+                          style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 16,
-                          ),
-                          h2: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                          ),
-                          h3: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                          ),
-                          strong: const TextStyle(
-                            color: Colors.white,
+                            fontSize: 24,
                             fontWeight: FontWeight.bold,
                           ),
-                          listBullet: const TextStyle(color: Colors.white70),
-                          a: const TextStyle(color: Color(0xFFA8D08D)),
+                        ),
+                        const Spacer(),
+                        Text(
+                          _formatear(_descansoRestante ?? 0),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: size.width - 48,
+                            maxHeight: size.height * 0.38,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: tieneImagen
+                                ? Image.network(
+                                    imageUrl(siguiente.fotoPath!),
+                                    fit: BoxFit.contain,
+                                    errorBuilder:
+                                        (context, error, stackTrace) =>
+                                            const Icon(
+                                              Icons.broken_image,
+                                              size: 100,
+                                              color: Colors.white38,
+                                            ),
+                                  )
+                                : const Icon(
+                                    Icons.fitness_center,
+                                    size: 140,
+                                    color: Colors.white24,
+                                  ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: _avanzar,
-                  icon: const Icon(Icons.skip_next),
-                  label: Text(_preparando ? 'Empezar' : 'Saltar descanso'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF6B8E5A),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 14,
+                    Text(
+                      _preparando ? 'PRIMER EJERCICIO' : 'SIGUIENTE',
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      siguiente.nombre,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (siguiente.description != null &&
+                        siguiente.description!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 110),
+                        child: SingleChildScrollView(
+                          child: MarkdownBody(
+                            data: siguiente.description!,
+                            styleSheet: MarkdownStyleSheet(
+                              p: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 14,
+                              ),
+                              h1: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                              ),
+                              h2: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                              ),
+                              h3: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                              ),
+                              strong: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              listBullet: const TextStyle(
+                                color: Colors.white70,
+                              ),
+                              a: const TextStyle(color: Color(0xFFA8D08D)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: _avanzar,
+                      icon: const Icon(Icons.skip_next),
+                      label: Text(_preparando ? 'Empezar' : 'Saltar descanso'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF6B8E5A),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (_preparando)
+                      TextButton.icon(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
+                        label: const Text('Salir'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white70,
+                        ),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: _anterior,
+                        icon: const Icon(Icons.arrow_back),
+                        label: const Text('Volver a la rutina anterior'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white70,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (_descansoRestante != null &&
+                  _descansoRestante! <= _segundosConteo)
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.black54,
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${_descansoRestante}',
+                      style: TextStyle(
+                        color: _descansoRestante == 0
+                            ? Colors.redAccent
+                            : Colors.white,
+                        fontSize: 140,
+                        fontWeight: FontWeight.bold,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                if (_preparando)
-                  TextButton.icon(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                    label: const Text('Salir'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                    ),
-                  )
-                else
-                  TextButton.icon(
-                    onPressed: _anterior,
-                    icon: const Icon(Icons.arrow_back),
-                    label: const Text('Volver a la rutina anterior'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       );
