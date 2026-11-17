@@ -56,7 +56,10 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
           : '',
     );
     _repeticionesController = TextEditingController(
-      text: widget.rutina != null && widget.rutina!.repeticiones > 0
+      text:
+          widget.rutina != null &&
+              widget.rutina!.repeticiones > 0 &&
+              widget.rutina!.duracion <= 0
           ? widget.rutina!.repeticiones.toString()
           : '',
     );
@@ -107,7 +110,22 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
     if (dur.isEmpty && rep.isEmpty) {
       return 'Ingresa duración o repeticiones';
     }
+    if (dur.isNotEmpty && rep.isNotEmpty) {
+      return 'Usa duración o repeticiones, no ambas';
+    }
+    // El campo vacío es válido cuando el otro tiene el valor.
+    if (v == null || v.trim().isEmpty) return null;
     return _validarNumero(v);
+  }
+
+  /// Al escribir una opción se limpia la otra: la rutina usa una sola.
+  void _exclusividad(String campo, String valor) {
+    if (valor.trim().isEmpty) return;
+    if (campo == 'duracion') {
+      _repeticionesController.clear();
+    } else {
+      _duracionController.clear();
+    }
   }
 
   String? _validarNumero(String? v) {
@@ -168,16 +186,16 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
     }
 
     // Con instrucciones, la duración y repeticiones de la rutina son la suma.
+    // Sin instrucciones, se guarda solo una: si llegaran ambos, gana duración.
+    final duracionDirecta = int.tryParse(_duracionController.text.trim()) ?? 0;
+    final repeticionesDirectas =
+        int.tryParse(_repeticionesController.text.trim()) ?? 0;
     final duracion = instrucciones.isNotEmpty
         ? instrucciones.fold(0, (total, i) => total + i.duracionSegundos)
-        : (_duracionController.text.trim().isEmpty
-              ? 0
-              : int.parse(_duracionController.text.trim()));
+        : duracionDirecta;
     final repeticiones = instrucciones.isNotEmpty
         ? instrucciones.fold(0, (total, i) => total + i.repeticiones)
-        : (_repeticionesController.text.trim().isEmpty
-              ? 0
-              : int.parse(_repeticionesController.text.trim()));
+        : (duracion > 0 ? 0 : repeticionesDirectas);
 
     final rutina = Rutina(
       id: widget.rutina?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
@@ -485,6 +503,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                       ),
                       keyboardType: TextInputType.number,
                       validator: _validarCantidad,
+                      onChanged: (value) => _exclusividad('duracion', value),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -497,6 +516,8 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                       ),
                       keyboardType: TextInputType.number,
                       validator: _validarCantidad,
+                      onChanged: (value) =>
+                          _exclusividad('repeticiones', value),
                     ),
                   ),
                 ],

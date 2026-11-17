@@ -17,17 +17,21 @@ extension ModoLecturaVozExtension on ModoLecturaVoz {
 class ConfigService with ChangeNotifier {
   static const String _keyDescanso = 'descanso_global_segundos';
   static const String _keyIntervalo = 'intervalo_repeticiones_segundos';
+  static const String _keyConteo = 'segundos_conteo_aviso';
   static const String _keyLecturaVoz = 'lectura_voz';
   static const String _keyLeerDescripcion = 'leer_descripcion_voz';
   static const int valorPorDefecto = 30;
   static const int intervaloPorDefecto = 3;
+  static const int conteoPorDefecto = 3;
 
   int _descansoGlobalSegundos = valorPorDefecto;
   int _intervaloRepeticiones = intervaloPorDefecto;
+  int _segundosConteo = conteoPorDefecto;
   ModoLecturaVoz _modoLecturaVoz = ModoLecturaVoz.titulo;
 
   int get descansoGlobalSegundos => _descansoGlobalSegundos;
   int get intervaloRepeticiones => _intervaloRepeticiones;
+  int get segundosConteo => _segundosConteo;
   ModoLecturaVoz get modoLecturaVoz => _modoLecturaVoz;
 
   /// Se expone para poder cargar la preferencia antes de iniciar la app.
@@ -41,6 +45,7 @@ class ConfigService with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _descansoGlobalSegundos = prefs.getInt(_keyDescanso) ?? valorPorDefecto;
     _intervaloRepeticiones = prefs.getInt(_keyIntervalo) ?? intervaloPorDefecto;
+    _segundosConteo = prefs.getInt(_keyConteo) ?? conteoPorDefecto;
     final guardado = prefs.getString(_keyLecturaVoz);
     if (guardado != null) {
       _modoLecturaVoz = ModoLecturaVoz.values.firstWhere(
@@ -69,6 +74,14 @@ class ConfigService with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyIntervalo, segundos);
+  }
+
+  Future<void> setSegundosConteo(int value) async {
+    final segundos = value < 1 ? 1 : value;
+    _segundosConteo = segundos;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyConteo, segundos);
   }
 
   Future<void> setDescansoGlobalSegundos(int value) async {

@@ -27,6 +27,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   late final TtsService _tts;
   late final BeepService _beeps;
   late final int _intervaloRepeticiones;
+  late final int _segundosConteo;
   int _indice = 0;
   int _instruccionIndice = 0;
   int _repeticionesHechas = 0;
@@ -57,6 +58,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _descansoSegundos =
         widget.workout.descansoSegundos ?? config.descansoGlobalSegundos;
     _intervaloRepeticiones = config.intervaloRepeticiones;
+    _segundosConteo = config.segundosConteo;
 
     if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
       // Sin rutinas, o el workout ya tiene su descanso definido: arranca directo.
@@ -96,7 +98,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
   bool get _puedeAuto =>
       _rutinaActual != null &&
-      (_usaInstrucciones || _rutinaActual!.duracion > 0);
+      (_usaInstrucciones ||
+          _rutinaActual!.duracion > 0 ||
+          _rutinaActual!.repeticiones > 0);
 
   void _mostrarDialogoDescanso({required bool inicial}) {
     final controller = TextEditingController(text: '$_descansoSegundos');
@@ -175,6 +179,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _timer?.cancel();
     _timer = null;
     if (!_inicioConfirmado || _enDescanso) return;
+    if (_rutinas.isEmpty || _indice >= _rutinas.length) return;
     if (reiniciar) {
       _instruccionIndice = 0;
       _repeticionesHechas = 0;
@@ -188,23 +193,17 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       return;
     }
     _restante = null;
-    if (_auto && r.duracion > 0) {
-      _restante = r.duracion;
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || _restante == null) return;
-        if (_restante! <= 1) {
-          _timer?.cancel();
-          _siguiente();
-        } else {
-          setState(() => _restante = _restante! - 1);
-        }
-      });
+    if (!_auto) return;
+    if (r.duracion > 0) {
+      _configurarTiempo(r.duracion, onFin: _siguiente);
+    } else if (r.repeticiones > 0) {
+      _configurarRepeticiones(r.repeticiones, onFin: _siguiente);
     }
   }
 
-  /// Cuenta regresiva de un paso con tiempo, o avance de repeticiones cada
-  /// cierto intervalo. El último sonido es distinto para marcar el final.
-  void _configurarInstruccion(Instruccion instruccion) {
+  /// Cuenta regresiva compartida por instrucciones de tiempo y rutinas con
+  /// duración. El aviso y el conteo grande usan [_segundosConteo].
+  void _configurarTiempo(int segundos, {required VoidCallback onFin}) {
     _timer?.cancel();
     _timer = null;
     _repeticionesHechas = 0;
@@ -212,36 +211,42 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       _restante = null;
       return;
     }
-    setState(() {
-      _restante = instruccion.porTiempo
-          ? instruccion.duracionSegundos
-          : _intervaloRepeticiones;
-    });
-    if (instruccion.porTiempo && instruccion.duracionSegundos <= 3) {
-      _beeps.aviso();
-    }
+    setState(() => _restante = segundos);
+    if (segundos <= _segundosConteo) _beeps.aviso();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _restante == null) return;
-      if (instruccion.porTiempo) {
-        if (_restante! <= 1) {
-          _timer?.cancel();
-          setState(() => _restante = 0);
-          _beeps.fin();
-          _timer = Timer(const Duration(milliseconds: 700), () {
-            if (mounted) _siguienteInstruccion();
-          });
-        } else {
-          final nuevo = _restante! - 1;
-          setState(() => _restante = nuevo);
-          if (nuevo == 3) _beeps.aviso();
-        }
-        return;
+      if (_restante! <= 1) {
+        _timer?.cancel();
+        setState(() => _restante = 0);
+        _beeps.fin();
+        _timer = Timer(const Duration(milliseconds: 700), () {
+          if (mounted) onFin();
+        });
+      } else {
+        final nuevo = _restante! - 1;
+        setState(() => _restante = nuevo);
+        if (nuevo == _segundosConteo) _beeps.aviso();
       }
+    });
+  }
 
+  /// Avance de repeticiones compartido por instrucciones y rutinas configuradas
+  /// por repeticiones: un pitido por repetición y uno distinto al completar.
+  void _configurarRepeticiones(int total, {required VoidCallback onFin}) {
+    _timer?.cancel();
+    _timer = null;
+    _repeticionesHechas = 0;
+    if (!_auto) {
+      _restante = null;
+      return;
+    }
+    setState(() => _restante = _intervaloRepeticiones);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _restante == null) return;
       if (_restante! <= 1) {
         _beeps.repeticion();
         final hechas = _repeticionesHechas + 1;
-        if (hechas >= instruccion.repeticiones) {
+        if (hechas >= total) {
           _timer?.cancel();
           setState(() {
             _repeticionesHechas = hechas;
@@ -249,7 +254,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
           });
           _beeps.fin();
           _timer = Timer(const Duration(milliseconds: 500), () {
-            if (mounted) _siguienteInstruccion();
+            if (mounted) onFin();
           });
         } else {
           setState(() {
@@ -261,6 +266,20 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
         setState(() => _restante = _restante! - 1);
       }
     });
+  }
+
+  void _configurarInstruccion(Instruccion instruccion) {
+    if (instruccion.porTiempo) {
+      _configurarTiempo(
+        instruccion.duracionSegundos,
+        onFin: _siguienteInstruccion,
+      );
+    } else {
+      _configurarRepeticiones(
+        instruccion.repeticiones,
+        onFin: _siguienteInstruccion,
+      );
+    }
   }
 
   void _siguienteInstruccion() {
@@ -758,9 +777,11 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                         ),
                       ),
                     ),
-                  if (_instruccionActual?.porTiempo == true &&
+                  if ((instruccion == null
+                          ? r.duracion > 0
+                          : instruccion.porTiempo) &&
                       _restante != null &&
-                      _restante! <= 3)
+                      _restante! <= _segundosConteo)
                     Positioned.fill(
                       child: Container(
                         color: Colors.black54,
@@ -854,12 +875,21 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                               backgroundColor: const Color(0xFF6B8E5A),
                               labelStyle: const TextStyle(color: Colors.white),
                             ),
-                          if (r.repeticiones > 0)
+                          if (r.repeticiones > 0) ...[
                             Chip(
-                              label: Text('${r.repeticiones} rep'),
+                              label: Text(
+                                'Repetición $_repeticionesHechas de '
+                                '${r.repeticiones}',
+                              ),
                               backgroundColor: const Color(0xFF8B7355),
                               labelStyle: const TextStyle(color: Colors.white),
                             ),
+                            Chip(
+                              label: Text('cada $_intervaloRepeticiones seg'),
+                              backgroundColor: const Color(0xFF8B7355),
+                              labelStyle: const TextStyle(color: Colors.white),
+                            ),
+                          ],
                         ],
                       ),
                       if (r.description != null &&

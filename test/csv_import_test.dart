@@ -71,6 +71,22 @@ void main() {
     expect(workouts.workouts.single.nombre, 'Rutina inicial');
   });
 
+  test('si hay duracion y repeticiones se conserva solo la duracion', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    final service = CsvImportService(rutinas, WorkoutService());
+
+    final result = await service.importar(
+      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout\n'
+      'Mixta,30,seg,20,,,Test\n',
+      actualizarExistentes: false,
+    );
+
+    expect(result.creadas, 1);
+    expect(rutinas.rutinas.single.duracion, 30);
+    expect(rutinas.rutinas.single.repeticiones, 0);
+  });
+
   test('filas sin duracion ni repeticiones se reportan como error', () async {
     SharedPreferences.setMockInitialValues({});
     final service = CsvImportService(RutinaService(), WorkoutService());

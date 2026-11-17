@@ -195,7 +195,8 @@ class CsvImportService {
         numero: numero,
         nombre: nombre,
         duracion: duracionSegundos,
-        repeticiones: repeticiones,
+        // Una rutina usa duración O repeticiones, nunca ambas.
+        repeticiones: duracionSegundos > 0 ? 0 : repeticiones,
         fotoPath: foto.isEmpty ? null : foto,
         description: descripcion.isEmpty ? null : descripcion,
         workouts: nombresWorkout,

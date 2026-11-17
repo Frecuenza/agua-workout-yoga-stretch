@@ -90,6 +90,50 @@ class SettingsScreen extends StatelessWidget {
     Navigator.pop(context);
   }
 
+  void _editarConteo(BuildContext context, ConfigService config) {
+    final controller = TextEditingController(text: '${config.segundosConteo}');
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Segundos de conteo'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Avisar cuando queden',
+              suffixText: 'seg',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (_) =>
+                _guardarConteo(context, config, controller.text),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => _guardarConteo(context, config, controller.text),
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _guardarConteo(
+    BuildContext context,
+    ConfigService config,
+    String texto,
+  ) {
+    final valor = int.tryParse(texto.trim()) ?? config.segundosConteo;
+    config.setSegundosConteo(valor);
+    Navigator.pop(context);
+  }
+
   void _editarLecturaVoz(BuildContext context, ConfigService config) {
     showDialog<void>(
       context: context,
@@ -171,10 +215,25 @@ class SettingsScreen extends StatelessWidget {
                 leading: const Icon(Icons.repeat),
                 title: const Text('Intervalo de repeticiones'),
                 subtitle: Text(
-                  'Cada ${config.intervaloRepeticiones} seg en instrucciones por repeticiones',
+                  'Cada ${config.intervaloRepeticiones} seg: instrucciones y '
+                  'rutinas por repeticiones',
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarIntervalo(context, config),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return ListTile(
+                leading: const Icon(Icons.countertops),
+                title: const Text('Segundos de conteo'),
+                subtitle: Text(
+                  'Aviso a ${config.segundosConteo} seg del final '
+                  '(instrucciones y rutinas)',
+                ),
+                trailing: const Icon(Icons.edit),
+                onTap: () => _editarConteo(context, config),
               );
             },
           ),
