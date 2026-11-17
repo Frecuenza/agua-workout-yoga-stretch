@@ -44,9 +44,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _descansoSegundos =
         widget.workout.descansoSegundos ?? config.descansoGlobalSegundos;
 
-    if (_rutinas.isEmpty) {
+    if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
+      // Sin rutinas, o el workout ya tiene su descanso definido: arranca directo.
       _inicioConfirmado = true;
+      _configurarTimer();
     } else {
+      // Primera vez que se juega este workout: se pregunta el descanso una sola vez.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _mostrarDialogoDescanso(inicial: true);
       });
@@ -79,7 +82,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
             children: [
               Text(
                 inicial
-                    ? 'Elegí cuántos segundos de descanso habrá entre rutinas. Se guardará para este workout.'
+                    ? 'Elegí cuántos segundos de descanso habrá entre rutinas. Se guardará para este workout y no se volverá a preguntar.'
                     : 'El nuevo valor se guardará para este workout.',
               ),
               const SizedBox(height: 16),
