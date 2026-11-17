@@ -18,6 +18,7 @@ class ConfigService with ChangeNotifier {
   static const String _keyDescanso = 'descanso_global_segundos';
   static const String _keyIntervalo = 'intervalo_repeticiones_segundos';
   static const String _keyConteo = 'segundos_conteo_aviso';
+  static const String _keyLeerInstrucciones = 'leer_instrucciones';
   static const String _keyLecturaVoz = 'lectura_voz';
   static const String _keyLeerDescripcion = 'leer_descripcion_voz';
   static const int valorPorDefecto = 30;
@@ -27,11 +28,13 @@ class ConfigService with ChangeNotifier {
   int _descansoGlobalSegundos = valorPorDefecto;
   int _intervaloRepeticiones = intervaloPorDefecto;
   int _segundosConteo = conteoPorDefecto;
+  bool _leerInstrucciones = false;
   ModoLecturaVoz _modoLecturaVoz = ModoLecturaVoz.titulo;
 
   int get descansoGlobalSegundos => _descansoGlobalSegundos;
   int get intervaloRepeticiones => _intervaloRepeticiones;
   int get segundosConteo => _segundosConteo;
+  bool get leerInstrucciones => _leerInstrucciones;
   ModoLecturaVoz get modoLecturaVoz => _modoLecturaVoz;
 
   /// Se expone para poder cargar la preferencia antes de iniciar la app.
@@ -46,6 +49,7 @@ class ConfigService with ChangeNotifier {
     _descansoGlobalSegundos = prefs.getInt(_keyDescanso) ?? valorPorDefecto;
     _intervaloRepeticiones = prefs.getInt(_keyIntervalo) ?? intervaloPorDefecto;
     _segundosConteo = prefs.getInt(_keyConteo) ?? conteoPorDefecto;
+    _leerInstrucciones = prefs.getBool(_keyLeerInstrucciones) ?? false;
     final guardado = prefs.getString(_keyLecturaVoz);
     if (guardado != null) {
       _modoLecturaVoz = ModoLecturaVoz.values.firstWhere(
@@ -82,6 +86,13 @@ class ConfigService with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyConteo, segundos);
+  }
+
+  Future<void> setLeerInstrucciones(bool value) async {
+    _leerInstrucciones = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyLeerInstrucciones, value);
   }
 
   Future<void> setDescansoGlobalSegundos(int value) async {

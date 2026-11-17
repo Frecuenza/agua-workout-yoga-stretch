@@ -84,6 +84,21 @@ class TtsService {
     }
   }
 
+  /// Lee el paso actual durante el ejercicio (texto + duración/repeticiones).
+  /// Es independiente de [hablar], usada en preparación y descansos.
+  Future<void> hablarInstruccion(String texto) async {
+    await initialize();
+    if (texto.trim().isEmpty) return;
+    try {
+      await detener();
+      // En Web las voces pueden cargarse tarde: se reaplica el idioma.
+      await _aplicarIdiomaDelDispositivo();
+      await _tts.speak(texto.trim());
+    } catch (_) {
+      // Nunca interrumpir el workout por un error del motor de voz.
+    }
+  }
+
   Future<void> detener() async {
     try {
       await _tts.stop();

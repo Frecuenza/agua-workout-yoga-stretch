@@ -22,6 +22,19 @@ void main() {
     expect(recargado.segundosConteo, 7);
   });
 
+  test('la lectura de instrucciones se puede activar y persiste', () async {
+    SharedPreferences.setMockInitialValues({});
+    final config = ConfigService();
+    await config.ready;
+
+    expect(config.leerInstrucciones, isFalse);
+    await config.setLeerInstrucciones(true);
+
+    final recargado = ConfigService();
+    await recargado.ready;
+    expect(recargado.leerInstrucciones, isTrue);
+  });
+
   test('los ajustes tienen un mínimo de un segundo', () async {
     SharedPreferences.setMockInitialValues({});
     final config = ConfigService();

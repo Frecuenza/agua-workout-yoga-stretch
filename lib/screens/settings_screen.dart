@@ -248,6 +248,19 @@ class SettingsScreen extends StatelessWidget {
               );
             },
           ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return SwitchListTile(
+                secondary: const Icon(Icons.volume_up),
+                title: const Text('Leer instrucciones'),
+                subtitle: const Text(
+                  'Lee cada paso y su duración o repeticiones al iniciarlo',
+                ),
+                value: config.leerInstrucciones,
+                onChanged: (value) => config.setLeerInstrucciones(value),
+              );
+            },
+          ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.upload_file),

@@ -28,6 +28,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   late final BeepService _beeps;
   late final int _intervaloRepeticiones;
   late final int _segundosConteo;
+  late final bool _leerInstrucciones;
   int _indice = 0;
   int _instruccionIndice = 0;
   int _repeticionesHechas = 0;
@@ -59,6 +60,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
         widget.workout.descansoSegundos ?? config.descansoGlobalSegundos;
     _intervaloRepeticiones = config.intervaloRepeticiones;
     _segundosConteo = config.segundosConteo;
+    _leerInstrucciones = config.leerInstrucciones;
 
     if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
       // Sin rutinas, o el workout ya tiene su descanso definido: arranca directo.
@@ -268,7 +270,19 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     });
   }
 
+  /// Lee el paso actual con su duración o cantidad de repeticiones.
+  void _leerInstruccion(Instruccion instruccion) {
+    if (!_leerInstrucciones) return;
+    final detalle = instruccion.porTiempo
+        ? '${instruccion.duracionSegundos} '
+              '${instruccion.duracionSegundos == 1 ? 'segundo' : 'segundos'}'
+        : '${instruccion.repeticiones} '
+              '${instruccion.repeticiones == 1 ? 'repetición' : 'repeticiones'}';
+    unawaited(_tts.hablarInstruccion('${instruccion.texto}, $detalle'));
+  }
+
   void _configurarInstruccion(Instruccion instruccion) {
+    _leerInstruccion(instruccion);
     if (instruccion.porTiempo) {
       _configurarTiempo(
         instruccion.duracionSegundos,
@@ -313,6 +327,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
         _avanzar();
       }
     } else {
+      _tts.detener();
       setState(() => _terminado = true);
     }
   }
