@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yoga_app/services/csv_import_service.dart';
@@ -208,5 +210,31 @@ void main() {
     expect(pasos[0].texto, 'Inhala');
     expect(pasos[0].duracionSegundos, 4);
     expect(pasos[1].repeticiones, 2);
+  });
+
+  test('el CSV de ejemplo importa 5 rutinas con instrucciones', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    final workouts = WorkoutService();
+    final service = CsvImportService(rutinas, workouts);
+    final contenido = File('examples/rutinas_yoga_basicas.csv')
+        .readAsStringSync();
+
+    final result = await service.importar(
+      contenido,
+      actualizarExistentes: false,
+    );
+
+    expect(result.hayErrores, isFalse);
+    expect(result.creadas, 5);
+    expect(rutinas.rutinas.every((r) => r.tieneInstrucciones), isTrue);
+    expect(
+      rutinas.rutinas.every((r) => r.fotoPath?.startsWith('https://') ?? false),
+      isTrue,
+    );
+    expect(
+      workouts.workouts.map((w) => w.nombre),
+      containsAll(['Yoga básico', 'Rutina matutina']),
+    );
   });
 }

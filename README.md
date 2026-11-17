@@ -50,6 +50,7 @@ Respiración,,,,,"Inhala y exhala",Yoga matutino,"Inhala::seg::10|Exhala::seg::2
 - Cada fila debe tener **duración o repeticiones**; si no, se informa el error con el número de fila y se ignora. Si ambas están presentes, se conserva la duración y se descartan las repeticiones.
 - El vínculo con workouts por nombre es **insensible a mayúsculas** y se hace siempre, incluso cuando la rutina se omite o se actualiza.
 - Al terminar se muestra un resumen: creadas, actualizadas, omitidas, workouts creados, vínculos nuevos y errores.
+- **Ejemplo listo para probar:** [`examples/rutinas_yoga_basicas.csv`](examples/rutinas_yoga_basicas.csv) tiene 5 posturas básicas en español, con imágenes de Wikimedia Commons, descripción Markdown, pasos con segundos y repeticiones, y vínculos con los workouts «Yoga básico» y «Rutina matutina».
 
 ### Instrucciones en una sola celda
 
