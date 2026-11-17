@@ -1,7 +1,9 @@
+import 'dart:ui';
+
 import 'package:flutter_tts/flutter_tts.dart';
 
-/// Lectura en voz alta usando el motor y el idioma configurados en el sistema.
-/// No se fuerza ningún idioma: se respeta la voz por defecto del dispositivo.
+/// Lectura en voz alta usando el motor del sistema (normalmente Google TTS)
+/// y el idioma del dispositivo, detectado automáticamente.
 class TtsService {
   final FlutterTts _tts = FlutterTts();
   bool _inicializado = false;
@@ -12,10 +14,44 @@ class TtsService {
       await _tts.setSpeechRate(1.0);
       await _tts.setVolume(1.0);
       await _tts.setPitch(1.0);
+      await _aplicarIdiomaDelDispositivo();
       _inicializado = true;
     } catch (_) {
       // Si el motor no está disponible, la app sigue funcionando sin voz.
     }
+  }
+
+  /// Detecta el locale del dispositivo y elige un idioma disponible de esa
+  /// lengua (por ejemplo `es-AR`, `es-ES` o simplemente `es`).
+  Future<void> _aplicarIdiomaDelDispositivo() async {
+    final locale = PlatformDispatcher.instance.locale;
+    final base = locale.languageCode.toLowerCase();
+    if (base.isEmpty) return;
+    final pais = locale.countryCode?.toLowerCase() ?? '';
+    var elegido = base;
+
+    try {
+      final dynamic respuesta = await _tts.getLanguages;
+      final idiomas =
+          (respuesta as List?)
+              ?.map((e) => e.toString().replaceAll('_', '-').toLowerCase())
+              .where((l) => l.isNotEmpty)
+              .toList() ??
+          <String>[];
+
+      if (pais.isNotEmpty && idiomas.contains('$base-$pais')) {
+        elegido = '$base-$pais';
+      } else {
+        final variantes = idiomas.where((l) => l.startsWith('$base-')).toList();
+        if (variantes.isNotEmpty) elegido = variantes.first;
+      }
+    } catch (_) {
+      // Si no se pueden consultar los idiomas, se usa el código base.
+    }
+
+    try {
+      await _tts.setLanguage(elegido);
+    } catch (_) {}
   }
 
   Future<void> hablar({
@@ -26,6 +62,9 @@ class TtsService {
     await initialize();
     await detener();
     try {
+      // En Web las voces pueden cargarse recién tras la interacción del usuario,
+      // por eso se vuelve a aplicar el idioma justo antes de hablar.
+      await _aplicarIdiomaDelDispositivo();
       await _tts.speak(titulo);
       final texto = descripcion == null ? null : _limpiarMarkdown(descripcion);
       if (leerDescripcion && texto != null && texto.isNotEmpty) {
