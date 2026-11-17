@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter_tts/flutter_tts.dart';
 
+import 'config_service.dart';
+
 /// Lectura en voz alta usando el motor del sistema (normalmente Google TTS)
 /// y el idioma del dispositivo, detectado automáticamente.
 class TtsService {
@@ -57,18 +59,25 @@ class TtsService {
   Future<void> hablar({
     required String titulo,
     String? descripcion,
-    required bool leerDescripcion,
+    required ModoLecturaVoz modo,
   }) async {
     await initialize();
     await detener();
+    if (modo == ModoLecturaVoz.ninguno) return;
     try {
       // En Web las voces pueden cargarse recién tras la interacción del usuario,
       // por eso se vuelve a aplicar el idioma justo antes de hablar.
       await _aplicarIdiomaDelDispositivo();
-      await _tts.speak(titulo);
-      final texto = descripcion == null ? null : _limpiarMarkdown(descripcion);
-      if (leerDescripcion && texto != null && texto.isNotEmpty) {
-        await _tts.speak(texto);
+      if (modo == ModoLecturaVoz.titulo || modo == ModoLecturaVoz.ambos) {
+        await _tts.speak(titulo);
+      }
+      if (modo == ModoLecturaVoz.descripcion || modo == ModoLecturaVoz.ambos) {
+        final texto = descripcion == null
+            ? null
+            : _limpiarMarkdown(descripcion);
+        if (texto != null && texto.isNotEmpty) {
+          await _tts.speak(texto);
+        }
       }
     } catch (_) {
       // Nunca interrumpir el workout por un error del motor de voz.

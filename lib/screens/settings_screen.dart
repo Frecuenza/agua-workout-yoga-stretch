@@ -43,6 +43,41 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  void _editarLecturaVoz(BuildContext context, ConfigService config) {
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Lectura en voz alta'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Qué se lee en preparación y descansos:'),
+              const SizedBox(height: 8),
+              for (final modo in ModoLecturaVoz.values)
+                RadioListTile<ModoLecturaVoz>(
+                  title: Text(modo.etiqueta),
+                  value: modo,
+                  groupValue: config.modoLecturaVoz,
+                  onChanged: (value) {
+                    if (value != null) config.setModoLecturaVoz(value);
+                    Navigator.pop(context);
+                  },
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _guardar(BuildContext context, ConfigService config, String texto) {
     final valor = int.tryParse(texto.trim()) ?? config.descansoGlobalSegundos;
     config.setDescansoGlobalSegundos(valor);
@@ -85,14 +120,12 @@ class SettingsScreen extends StatelessWidget {
           ),
           Consumer<ConfigService>(
             builder: (context, config, _) {
-              return SwitchListTile(
-                secondary: const Icon(Icons.record_voice_over),
-                title: const Text('Leer descripción en voz alta'),
-                subtitle: const Text(
-                  'El título siempre se lee en preparación y descansos',
-                ),
-                value: config.leerDescripcion,
-                onChanged: (value) => config.setLeerDescripcion(value),
+              return ListTile(
+                leading: const Icon(Icons.record_voice_over),
+                title: const Text('Lectura en voz alta'),
+                subtitle: Text(config.modoLecturaVoz.etiqueta),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _editarLecturaVoz(context, config),
               );
             },
           ),

@@ -204,7 +204,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _tts.hablar(
       titulo: objetivo.nombre,
       descripcion: objetivo.description,
-      leerDescripcion: config.leerDescripcion,
+      modo: config.modoLecturaVoz,
     );
   }
 

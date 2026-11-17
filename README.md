@@ -20,7 +20,7 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
 - **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** con cuenta regresiva (solo para rutinas con duración; las de repeticiones requieren avance manual) y pantalla final de "Workout completado".
 - **Descanso entre rutinas**: se configura globalmente en "Config." (por defecto 30 segundos). La **primera vez** que se da ▶ aparece un diálogo para ajustarlo; las siguientes veces el workout arranca directo con el valor guardado. Durante la reproducción se puede cambiar con **Modificar**. El valor elegido se guarda **por workout**. Al arrancar se muestra primero una pantalla de **Preparación** con la imagen, el nombre y la descripción del primer ejercicio. Entre rutinas se muestra la misma pantalla de descanso con la **imagen, el nombre y la descripción Markdown de la siguiente rutina**, cuenta regresiva y opción de saltarlo.
 - **Importación masiva por CSV**: desde "Config." → "Importar rutinas (CSV)". Importa **solo rutinas** y las vincula a workouts por nombre (si el workout no existe, se crea). Detecta duplicados por nombre y permite **omitir** o **actualizar** las rutinas existentes. Ver [formato](#importación-csv).
-- **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. La **descripción** también se lee si se activa "Leer descripción en voz alta" en "Config." (los marcadores Markdown se ignoran). Durante el ejercicio no se lee nada; la voz se detiene automáticamente al pasar a la rutina.
+- **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. En "Config." → "Lectura en voz alta" se elige qué se lee: **ninguno**, **solo título**, **solo descripción** o **título y descripción** (los marcadores Markdown se ignoran). Durante el ejercicio no se lee nada; la voz se detiene automáticamente al pasar a la rutina.
 - **Modo noche**: se activa desde la pestaña "Config." y se guarda la preferencia.
 - **Persistencia local** con `shared_preferences` (JSON). No requiere backend.
 - Imagen con **frame 1:1** (400×400) centrado en el formulario.
@@ -171,7 +171,7 @@ Los datos se guardan localmente como JSON en `shared_preferences`:
 | `workout_workouts` | Lista de workouts |
 | `modo_noche` | Preferencia de tema oscuro (`bool`) |
 | `descanso_global_segundos` | Descanso por defecto entre rutinas (`int`, 30 por defecto) |
-| `leer_descripcion_voz` | Leer también la descripción en voz alta (`bool`, `false` por defecto) |
+| `lectura_voz` | Qué se lee: `ninguno`, `titulo`, `descripcion` o `ambos` (`titulo` por defecto; migra el antiguo `leer_descripcion_voz`) |
 
 El descanso de cada workout se guarda dentro del JSON de `workout_workouts`, en el campo `descansoSegundos`.
 

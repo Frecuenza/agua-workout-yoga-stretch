@@ -1,17 +1,30 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Qué se lee en voz alta durante la preparación y los descansos.
+enum ModoLecturaVoz { ninguno, titulo, descripcion, ambos }
+
+extension ModoLecturaVozExtension on ModoLecturaVoz {
+  String get etiqueta => switch (this) {
+    ModoLecturaVoz.ninguno => 'Ninguno',
+    ModoLecturaVoz.titulo => 'Solo título',
+    ModoLecturaVoz.descripcion => 'Solo descripción',
+    ModoLecturaVoz.ambos => 'Título y descripción',
+  };
+}
+
 /// Configuración global de la app (descanso y lectura en voz alta).
 class ConfigService with ChangeNotifier {
   static const String _keyDescanso = 'descanso_global_segundos';
+  static const String _keyLecturaVoz = 'lectura_voz';
   static const String _keyLeerDescripcion = 'leer_descripcion_voz';
   static const int valorPorDefecto = 30;
 
   int _descansoGlobalSegundos = valorPorDefecto;
-  bool _leerDescripcion = false;
+  ModoLecturaVoz _modoLecturaVoz = ModoLecturaVoz.titulo;
 
   int get descansoGlobalSegundos => _descansoGlobalSegundos;
-  bool get leerDescripcion => _leerDescripcion;
+  ModoLecturaVoz get modoLecturaVoz => _modoLecturaVoz;
 
   /// Se expone para poder cargar la preferencia antes de iniciar la app.
   late final Future<void> ready;
@@ -23,15 +36,26 @@ class ConfigService with ChangeNotifier {
   Future<void> _cargar() async {
     final prefs = await SharedPreferences.getInstance();
     _descansoGlobalSegundos = prefs.getInt(_keyDescanso) ?? valorPorDefecto;
-    _leerDescripcion = prefs.getBool(_keyLeerDescripcion) ?? false;
+    final guardado = prefs.getString(_keyLecturaVoz);
+    if (guardado != null) {
+      _modoLecturaVoz = ModoLecturaVoz.values.firstWhere(
+        (modo) => modo.name == guardado,
+        orElse: () => ModoLecturaVoz.titulo,
+      );
+    } else if (prefs.containsKey(_keyLeerDescripcion)) {
+      // Migración de la preferencia anterior: antes el título siempre se leía.
+      _modoLecturaVoz = prefs.getBool(_keyLeerDescripcion) == true
+          ? ModoLecturaVoz.ambos
+          : ModoLecturaVoz.titulo;
+    }
     notifyListeners();
   }
 
-  Future<void> setLeerDescripcion(bool value) async {
-    _leerDescripcion = value;
+  Future<void> setModoLecturaVoz(ModoLecturaVoz value) async {
+    _modoLecturaVoz = value;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyLeerDescripcion, value);
+    await prefs.setString(_keyLecturaVoz, value.name);
   }
 
   Future<void> setDescansoGlobalSegundos(int value) async {
