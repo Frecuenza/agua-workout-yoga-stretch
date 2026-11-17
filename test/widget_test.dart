@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,5 +27,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No hay workouts. ¡Crea uno!'), findsOneWidget);
     expect(find.text('Workouts'), findsNWidgets(2));
+  });
+
+  testWidgets('Config. muestra la velocidad de la voz', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => RutinaService()),
+          ChangeNotifierProvider(create: (_) => WorkoutService()),
+          ChangeNotifierProvider(create: (_) => ThemeService()),
+          ChangeNotifierProvider(create: (_) => ConfigService()),
+        ],
+        child: const MyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Modo noche'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Velocidad de la voz'), 100);
+    expect(find.text('Velocidad de la voz'), findsOneWidget);
+    expect(
+      find.text('0.9× (preparación, descansos e instrucciones)'),
+      findsOneWidget,
+    );
   });
 }
