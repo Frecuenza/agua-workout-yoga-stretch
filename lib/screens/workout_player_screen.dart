@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
+
 import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../services/rutina_service.dart';
@@ -96,10 +98,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                   suffixText: 'seg',
                   border: OutlineInputBorder(),
                 ),
-                onSubmitted: (_) => _confirmarDescanso(
-                  controller.text,
-                  inicial: inicial,
-                ),
+                onSubmitted: (_) =>
+                    _confirmarDescanso(controller.text, inicial: inicial),
               ),
             ],
           ),
@@ -110,10 +110,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                 child: const Text('Cancelar'),
               ),
             FilledButton(
-              onPressed: () => _confirmarDescanso(
-                controller.text,
-                inicial: inicial,
-              ),
+              onPressed: () =>
+                  _confirmarDescanso(controller.text, inicial: inicial),
               child: Text(inicial ? 'Iniciar' : 'Guardar'),
             ),
           ],
@@ -250,7 +248,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                 const SizedBox(height: 24),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Salir', style: TextStyle(color: Colors.white70)),
+                  child: const Text(
+                    'Salir',
+                    style: TextStyle(color: Colors.white70),
+                  ),
                 ),
               ],
             ),
@@ -269,11 +270,19 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.check_circle, size: 120, color: Color(0xFF6B8E5A)),
+                  const Icon(
+                    Icons.check_circle,
+                    size: 120,
+                    color: Color(0xFF6B8E5A),
+                  ),
                   const SizedBox(height: 24),
                   const Text(
                     '¡Workout completado!',
-                    style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
@@ -300,7 +309,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
                           side: const BorderSide(color: Colors.white54),
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -310,7 +322,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                         label: const Text('Salir'),
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF6B8E5A),
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
                         ),
                       ),
                     ],
@@ -324,42 +339,90 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     }
 
     if (_enDescanso) {
+      final siguiente = _rutinas[_indice + 1];
+      final tieneImagen =
+          siguiente.fotoPath != null && siguiente.fotoPath!.isNotEmpty;
+      final size = MediaQuery.of(context).size;
+
       return Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(32),
+            padding: const EdgeInsets.all(24),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.self_improvement,
-                    size: 100, color: Color(0xFF6B8E5A)),
-                const SizedBox(height: 24),
-                const Text(
-                  'Descanso',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.self_improvement,
+                      size: 28,
+                      color: Color(0xFF6B8E5A),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Descanso',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      _formatear(_descansoRestante ?? 0),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: size.width - 48,
+                        maxHeight: size.height * 0.45,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: tieneImagen
+                            ? Image.network(
+                                imageUrl(siguiente.fotoPath!),
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const Icon(
+                                      Icons.broken_image,
+                                      size: 100,
+                                      color: Colors.white38,
+                                    ),
+                              )
+                            : const Icon(
+                                Icons.fitness_center,
+                                size: 140,
+                                color: Colors.white24,
+                              ),
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Siguiente: ${_rutinas[_indice + 1].nombre}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 16),
-                  textAlign: TextAlign.center,
+                const Text(
+                  'SIGUIENTE',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 4),
                 Text(
-                  _formatear(_descansoRestante ?? 0),
+                  siguiente.nombre,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 72,
+                    fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
+                  textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: _avanzar,
                   icon: const Icon(Icons.skip_next),
@@ -372,7 +435,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 TextButton.icon(
                   onPressed: _anterior,
                   icon: const Icon(Icons.arrow_back),
@@ -420,7 +483,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                         ),
                         Text(
                           '${_indice + 1} de ${_rutinas.length}',
-                          style: const TextStyle(color: Colors.white60, fontSize: 13),
+                          style: const TextStyle(
+                            color: Colors.white60,
+                            fontSize: 13,
+                          ),
                         ),
                       ],
                     ),
@@ -436,20 +502,32 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                     Image.network(
                       imageUrl(r.fotoPath!),
                       fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Center(
-                        child: Icon(Icons.broken_image, size: 120, color: Colors.white38),
-                      ),
+                      errorBuilder: (context, error, stackTrace) =>
+                          const Center(
+                            child: Icon(
+                              Icons.broken_image,
+                              size: 120,
+                              color: Colors.white38,
+                            ),
+                          ),
                     )
                   else
                     const Center(
-                      child: Icon(Icons.fitness_center, size: 160, color: Colors.white24),
+                      child: Icon(
+                        Icons.fitness_center,
+                        size: 160,
+                        color: Colors.white24,
+                      ),
                     ),
                   if (_restante != null)
                     Positioned(
                       top: 16,
                       right: 16,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFF6B8E5A),
                           borderRadius: BorderRadius.circular(20),
@@ -496,7 +574,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                       children: [
                         if (r.duracion > 0)
                           Chip(
-                            label: Text('${r.duracion} ${r.esSegundos ? 'seg' : 'min'}'),
+                            label: Text(
+                              '${r.duracion} ${r.esSegundos ? 'seg' : 'min'}',
+                            ),
                             backgroundColor: const Color(0xFF6B8E5A),
                             labelStyle: const TextStyle(color: Colors.white),
                           ),
@@ -508,16 +588,32 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                           ),
                       ],
                     ),
-                    if (r.description != null && r.description!.trim().isNotEmpty) ...[
+                    if (r.description != null &&
+                        r.description!.trim().isNotEmpty) ...[
                       const SizedBox(height: 12),
                       MarkdownBody(
                         data: r.description!,
                         styleSheet: MarkdownStyleSheet(
-                          p: const TextStyle(color: Colors.white70, fontSize: 15),
-                          h1: const TextStyle(color: Colors.white, fontSize: 20),
-                          h2: const TextStyle(color: Colors.white, fontSize: 18),
-                          h3: const TextStyle(color: Colors.white, fontSize: 16),
-                          strong: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          p: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 15,
+                          ),
+                          h1: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                          ),
+                          h2: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                          ),
+                          h3: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                          ),
+                          strong: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
                           listBullet: const TextStyle(color: Colors.white70),
                           a: const TextStyle(color: Color(0xFFA8D08D)),
                         ),
@@ -528,7 +624,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                       children: [
                         if (_indice > 0)
                           IconButton(
-                            icon: const Icon(Icons.skip_previous, color: Colors.white),
+                            icon: const Icon(
+                              Icons.skip_previous,
+                              color: Colors.white,
+                            ),
                             tooltip: 'Anterior',
                             onPressed: _anterior,
                           ),
@@ -537,7 +636,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                             onPressed: _siguiente,
                             icon: const Icon(Icons.skip_next),
                             label: Text(
-                              _indice == _rutinas.length - 1 ? 'Finalizar' : 'Siguiente',
+                              _indice == _rutinas.length - 1
+                                  ? 'Finalizar'
+                                  : 'Siguiente',
                             ),
                             style: FilledButton.styleFrom(
                               backgroundColor: const Color(0xFF6B8E5A),
@@ -550,14 +651,24 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.timer, color: Colors.white60, size: 20),
+                        const Icon(
+                          Icons.timer,
+                          color: Colors.white60,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
-                        const Text('Auto', style: TextStyle(color: Colors.white70)),
+                        const Text(
+                          'Auto',
+                          style: TextStyle(color: Colors.white70),
+                        ),
                         const Spacer(),
                         if (!_puedeAuto)
                           const Text(
                             'Solo con duración',
-                            style: TextStyle(color: Colors.white38, fontSize: 12),
+                            style: TextStyle(
+                              color: Colors.white38,
+                              fontSize: 12,
+                            ),
                           ),
                         Switch(
                           value: _auto && _puedeAuto,
@@ -569,8 +680,11 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.self_improvement,
-                            color: Colors.white60, size: 20),
+                        const Icon(
+                          Icons.self_improvement,
+                          color: Colors.white60,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'Descanso: $_descansoSegundos seg',
