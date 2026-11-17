@@ -41,6 +41,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
   late final TextEditingController _duracionController;
   late final TextEditingController _repeticionesController;
   late final TextEditingController _descriptionController;
+  final FocusNode _descripcionFocus = FocusNode();
   final List<_InstruccionForm> _instrucciones = [];
   String? _fotoPath;
   bool _editandoDescripcion = false;
@@ -98,10 +99,20 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
     _duracionController.dispose();
     _repeticionesController.dispose();
     _descriptionController.dispose();
+    _descripcionFocus.dispose();
     for (final instruccion in _instrucciones) {
       instruccion.dispose();
     }
     super.dispose();
+  }
+
+  /// Entra en modo edición y enfoca la descripción, pero solo cuando el
+  /// usuario la pide (al abrir el formulario el foco va al nombre).
+  void _editarDescripcion() {
+    setState(() => _editandoDescripcion = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _descripcionFocus.requestFocus();
+    });
   }
 
   String? _validarCantidad(String? v) {
@@ -483,6 +494,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             const SizedBox(height: 24),
             TextFormField(
               controller: _nombreController,
+              autofocus: true,
               decoration: const InputDecoration(
                 border: UnderlineInputBorder(),
                 labelText: 'Nombre de la rutina',
@@ -577,9 +589,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                   )
                 else
                   TextButton.icon(
-                    onPressed: () {
-                      setState(() => _editandoDescripcion = true);
-                    },
+                    onPressed: _editarDescripcion,
                     icon: const Icon(Icons.edit, size: 16),
                     label: const Text('Editar'),
                   ),
@@ -587,11 +597,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             ),
             const SizedBox(height: 8),
             GestureDetector(
-              onTap: _editandoDescripcion
-                  ? null
-                  : () {
-                      setState(() => _editandoDescripcion = true);
-                    },
+              onTap: _editandoDescripcion ? null : _editarDescripcion,
               child: Container(
                 width: double.infinity,
                 constraints: const BoxConstraints(minHeight: 80),
@@ -604,12 +610,12 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                 child: _editandoDescripcion
                     ? TextFormField(
                         controller: _descriptionController,
+                        focusNode: _descripcionFocus,
                         decoration: const InputDecoration(
                           border: InputBorder.none,
                           hintText: 'Escribe en Markdown...',
                         ),
                         maxLines: null,
-                        autofocus: true,
                       )
                     : (_descriptionController.text.trim().isEmpty
                           ? const Text(
