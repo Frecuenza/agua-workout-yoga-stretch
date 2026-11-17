@@ -117,13 +117,13 @@ class _ImportScreenState extends State<ImportScreen> {
                     child: const SelectableText(
                       'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
                       'Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,\n'
-                      'Respiración,,,,,"Inhala y exhala",Yoga matutino,"Inhala::seg::10|Exhala::seg::20|Repite::rep::5"',
+                      'Respiración,,,,,"Inhala y exhala",Yoga matutino,"Inhala:seg:10|Exhala:seg:20|Repite:rep:5"',
                       style: TextStyle(fontFamily: 'monospace', fontSize: 12),
                     ),
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Instrucciones: texto::seg::10 o texto::rep::5, separadas '
+                    'Instrucciones: texto:seg:10 o texto:rep:5, separadas '
                     'con | en un solo campo. Si hay instrucciones, se ignoran '
                     'duración y repeticiones de la rutina.\n'
                     'Varios workouts en una misma rutina: separalos con | o ;. '

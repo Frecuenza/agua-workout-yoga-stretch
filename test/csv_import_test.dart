@@ -111,7 +111,7 @@ void main() {
       final result = await service.importar(
         'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
         'Respiración,999,seg,999,,"Inhala y exhala",Yoga matutino,'
-        '"Inhala::seg::10|Exhala::seg::20|Repite::rep::5"\n',
+        '"Inhala:seg:10|Exhala:seg:20|Repite:rep:5"\n',
         actualizarExistentes: false,
       );
 
@@ -133,21 +133,21 @@ void main() {
     },
   );
 
-  test('acepta alias de tipo y texto con :: en las instrucciones', () async {
+  test('acepta alias de tipo y texto con : en las instrucciones', () async {
     SharedPreferences.setMockInitialValues({});
     final rutinas = RutinaService();
     final service = CsvImportService(rutinas, WorkoutService());
 
     final result = await service.importar(
       'nombre,pasos\n'
-      '"Respiración","Nota :: importante::segundos::2|Vuelta::reps::3"\n',
+      '"Respiración","Nota: importante:segundos:2|Vuelta:reps:3"\n',
       actualizarExistentes: false,
     );
 
     expect(result.hayErrores, isFalse);
     expect(result.creadas, 1);
     final pasos = rutinas.rutinas.single.instrucciones;
-    expect(pasos[0].texto, 'Nota :: importante');
+    expect(pasos[0].texto, 'Nota: importante');
     expect(pasos[0].duracionSegundos, 2);
     expect(pasos[1].repeticiones, 3);
   });
@@ -160,9 +160,9 @@ void main() {
 
       final result = await service.importar(
         'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
-        'Mala,0,,0,,,,Inhala::min::10\n'
-        'Mala 2,0,,0,,,,Inhala::seg::0\n'
-        'Mala 3,0,,0,,,,"Inhala::seg::10||Exhala::seg::10"\n',
+        'Mala,0,,0,,,,Inhala:min:10\n'
+        'Mala 2,0,,0,,,,Inhala:seg:0\n'
+        'Mala 3,0,,0,,,,"Inhala:seg:10||Exhala:seg:10"\n',
         actualizarExistentes: false,
       );
 
@@ -182,7 +182,7 @@ void main() {
     final service = CsvImportService(rutinas, WorkoutService());
 
     final result = await service.importar(
-      'Saludo,0,,0,,,,"Inhala::s::3|Exhala::r::2"\n',
+      'Saludo,0,,0,,,,"Inhala:s:3|Exhala:r:2"\n',
       actualizarExistentes: false,
     );
 
@@ -190,5 +190,23 @@ void main() {
     expect(rutinas.rutinas.single.instrucciones, hasLength(2));
     expect(rutinas.rutinas.single.instrucciones.first.duracionSegundos, 3);
     expect(rutinas.rutinas.single.instrucciones.last.repeticiones, 2);
+  });
+
+  test('acepta :: como separador legacy', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    final service = CsvImportService(rutinas, WorkoutService());
+
+    final result = await service.importar(
+      'nombre,instrucciones\n'
+      'Legacy,"Inhala::seg::4|Repite::rep::2"\n',
+      actualizarExistentes: false,
+    );
+
+    expect(result.hayErrores, isFalse);
+    final pasos = rutinas.rutinas.single.instrucciones;
+    expect(pasos[0].texto, 'Inhala');
+    expect(pasos[0].duracionSegundos, 4);
+    expect(pasos[1].repeticiones, 2);
   });
 }

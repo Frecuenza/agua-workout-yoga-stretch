@@ -56,12 +56,12 @@ Respiración,,,,,"Inhala y exhala",Yoga matutino,"Inhala::seg::10|Exhala::seg::2
 La columna opcional `instrucciones` permite importar los pasos numerados de la rutina. **Todos los pasos van en un mismo campo**, separados por `|`, y cada paso usa la sintaxis:
 
 ```text
-texto::tipo::cantidad
+texto:tipo:cantidad
 ```
 
 - `tipo` indica si la cantidad es tiempo o repeticiones: `seg` (o `s`, `segundo`, `segundos`, `second`, `seconds`) para **segundos**, y `rep` (o `r`, `repeticion`, `repeticiones`, `reps`, `repetition`, `repetitions`) para **repeticiones**. No se aceptan mayúsculas ni otros valores.
-- Cada paso lleva **segundos o repeticiones, nunca ambos**; se pueden mezclar tipos entre pasos. Ejemplo: `Inhala::seg::10|Exhala::seg::20|Repite::rep::5`.
-- El texto del paso puede contener `::`: solo se interpretan como separadores los dos últimos (`texto con :: signos::seg::10`).
+- Cada paso lleva **segundos o repeticiones, nunca ambos**; se pueden mezclar tipos entre pasos. Ejemplo: `Inhala:seg:10|Exhala:seg:20|Repite:rep:5`.
+- El texto del paso puede contener dos puntos: solo se interpretan como separadores los dos últimos (`texto: con: signos:seg:10`). Por compatibilidad también se aceptan pasos con `::` (`Inhala::seg::10`).
 - Si la celda tiene instrucciones, se **ignoran** `duracion`/`repeticiones` de la fila y la rutina guarda la **suma** de los segundos y de las repeticiones de sus pasos, igual que al crearla desde el formulario. Por eso esa fila no necesita duración ni repeticiones.
 - Un paso vacío, sin texto, con cantidad no positiva o con un tipo desconocido produce un error con el **número de fila y de paso**, y la fila se ignora.
 - Para CSV sin encabezado, `instrucciones` es la **octava** columna (índice 7); puede omitirse al final.

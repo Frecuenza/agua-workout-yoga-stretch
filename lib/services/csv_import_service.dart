@@ -141,8 +141,9 @@ class CsvImportService {
     return filas;
   }
 
-  /// Parsea la celda `instrucciones`:
-  /// `texto::seg::10|texto::rep::5`. Devuelve null si hay algún error.
+  /// Parsea la celda `instrucciones`: `texto:seg:10|texto:rep:5`.
+  /// También acepta `::` como separador por compatibilidad.
+  /// Devuelve null si hay algún error.
   List<Instruccion>? _parsearInstrucciones(
     String texto,
     int numero,
@@ -168,14 +169,29 @@ class CsvImportService {
         errores.add('$etiqueta: está vacío.');
         return null;
       }
-      final partes = paso.split('::');
-      if (partes.length < 3) {
-        errores.add('$etiqueta: usar texto::seg|rep::cantidad.');
+      // Se buscan los dos últimos separadores (':' o '::') para que el texto
+      // pueda contener dos puntos sin ambigüedad.
+      final separadores = <List<int>>[];
+      for (var j = 0; j < paso.length; j++) {
+        if (paso[j] != ':') continue;
+        if (j + 1 < paso.length && paso[j + 1] == ':') {
+          separadores.add([j, j + 2]);
+          j++;
+        } else {
+          separadores.add([j, j + 1]);
+        }
+      }
+      if (separadores.length < 2) {
+        errores.add('$etiqueta: usar texto:tipo:cantidad (seg o rep).');
         return null;
       }
-      final cantidadTexto = partes.last.trim();
-      final tipo = normalizarClave(partes[partes.length - 2]);
-      final textoPaso = partes.sublist(0, partes.length - 2).join('::').trim();
+      final tipoSeparador = separadores[separadores.length - 2];
+      final cantidadSeparador = separadores.last;
+      final textoPaso = paso.substring(0, tipoSeparador[0]).trim();
+      final tipo = normalizarClave(
+        paso.substring(tipoSeparador[1], cantidadSeparador[0]),
+      );
+      final cantidadTexto = paso.substring(cantidadSeparador[1]).trim();
       if (textoPaso.isEmpty) {
         errores.add('$etiqueta: falta el texto.');
         return null;
