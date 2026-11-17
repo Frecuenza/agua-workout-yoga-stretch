@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/workout.dart';
+import '../utils/nombres.dart';
 
 class WorkoutService with ChangeNotifier {
   static const String _key = 'workout_workouts';
@@ -134,6 +135,35 @@ class WorkoutService with ChangeNotifier {
       await _save();
       notifyListeners();
     }
+  }
+
+  // Vincula rutinas a workouts por nombre (para importación CSV).
+  // Si el workout no existe, se crea. Devuelve cuántos workouts se crearon.
+  Future<int> vincularDesdeImportacion(
+      Map<String, List<String>> vinculaciones) async {
+    int creados = 0;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    for (final entry in vinculaciones.entries) {
+      final nombre = entry.key.trim();
+      if (nombre.isEmpty || entry.value.isEmpty) continue;
+      final clave = normalizarNombre(nombre);
+      final idx =
+          _workouts.indexWhere((w) => normalizarNombre(w.nombre) == clave);
+      if (idx >= 0) {
+        final ids = _workouts[idx].rutinaIds.toSet()..addAll(entry.value);
+        _workouts[idx] = _workouts[idx].copyWith(rutinaIds: ids.toList());
+      } else {
+        _workouts.add(Workout(
+          id: 'w${stamp + creados}',
+          nombre: nombre,
+          rutinaIds: entry.value,
+        ));
+        creados++;
+      }
+    }
+    await _save();
+    notifyListeners();
+    return creados;
   }
 
   // Workouts que contienen una rutina

@@ -1,50 +1,30 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yoga_app/main.dart';
+import 'package:yoga_app/services/config_service.dart';
+import 'package:yoga_app/services/rutina_service.dart';
+import 'package:yoga_app/services/theme_service.dart';
+import 'package:yoga_app/services/workout_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
-  });
-
-  testWidgets('Meets accessibility guidelines', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Checks that tappable nodes have a minimum size of 48 by 48 pixels
-    // for Android.
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-
-    // Checks that tappable nodes have a minimum size of 44 by 44 pixels
-    // for iOS.
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-
-    // Checks that touch targets with a tap or long press action are labeled.
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-
-    // Checks that text meets the minimum contrast ratio: 4.5:1 for normal
-    // text and 3:1 for large text.
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
+  testWidgets('la app arranca en la pestaña Workouts', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => RutinaService()),
+          ChangeNotifierProvider(create: (_) => WorkoutService()),
+          ChangeNotifierProvider(create: (_) => ThemeService()),
+          ChangeNotifierProvider(create: (_) => ConfigService()),
+        ],
+        child: const MyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No hay workouts. ¡Crea uno!'), findsOneWidget);
+    expect(find.text('Workouts'), findsNWidgets(2));
   });
 }

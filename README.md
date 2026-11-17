@@ -18,9 +18,27 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
   - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
 - **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** con cuenta regresiva (solo para rutinas con duración; las de repeticiones requieren avance manual) y pantalla final de "Workout completado".
 - **Descanso entre rutinas**: se configura globalmente en "Config." (por defecto 30 segundos). La **primera vez** que se da ▶ aparece un diálogo para ajustarlo; las siguientes veces el workout arranca directo con el valor guardado. Durante la reproducción se puede cambiar con **Modificar**. El valor elegido se guarda **por workout**. Entre rutinas se muestra una pantalla de descanso con cuenta regresiva y opción de saltarlo.
+- **Importación masiva por CSV**: desde "Config." → "Importar rutinas (CSV)". Importa **solo rutinas** y las vincula a workouts por nombre (si el workout no existe, se crea). Detecta duplicados por nombre y permite **omitir** o **actualizar** las rutinas existentes. Ver [formato](#importación-csv).
 - **Modo noche**: se activa desde la pestaña "Config." y se guarda la preferencia.
 - **Persistencia local** con `shared_preferences` (JSON). No requiere backend.
 - Imagen con **frame 1:1** (400×400) centrado en el formulario.
+
+## Importación CSV
+
+El archivo puede tener encabezado (recomendado) o no. Los nombres de columna aceptados son «nombre / rutina», «duración / duration», «unidad / unit», «repeticiones / reps», «foto / imagen / url», «descripción / description» y «workout / workouts». Si no hay encabezado, se usa este orden:
+
+```csv
+nombre,duracion,unidad,repeticiones,foto,descripcion,workout
+Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino
+Sentadillas,0,,20,,3 series,Rutina de piernas|Yoga matutino
+```
+
+- `unidad`: `min` o `seg` (también `s`, `segundos`, `segundos`; por defecto `min`).
+- Varios workouts para una misma rutina: separarlos con `|` o `;` dentro de la celda.
+- Los campos que contengan comas o saltos de línea (por ejemplo Markdown) deben ir entre comillas dobles; para una comilla literal, duplicarla (`""`).
+- Cada fila debe tener **duración o repeticiones**; si no, se informa el error con el número de fila y se ignora.
+- El vínculo con workouts por nombre es **insensible a mayúsculas** y se hace siempre, incluso cuando la rutina se omite o se actualiza.
+- Al terminar se muestra un resumen: creadas, actualizadas, omitidas, workouts creados, vínculos nuevos y errores.
 
 ## Requisitos
 
@@ -98,9 +116,11 @@ lib/
 │   ├── rutina_service.dart            # CRUD de rutinas en SharedPreferences
 │   ├── workout_service.dart           # CRUD de workouts + gestión de pertenencias
 │   ├── theme_service.dart             # Preferencia de modo noche
-│   └── config_service.dart            # Descanso global entre rutinas
+│   ├── config_service.dart            # Descanso global entre rutinas
+│   └── csv_import_service.dart        # Parser CSV + importación y vinculación
 ├── utils/
-│   └── image_url.dart                 # Proxy CORS automático para imágenes en Web
+│   ├── image_url.dart                 # Proxy CORS automático para imágenes en Web
+│   └── nombres.dart                   # Normalización de nombres para vínculos
 └── screens/
     ├── home_screen.dart               # Navegación inferior (Workouts / Rutinas / Config.)
     ├── rutina_list_screen.dart        # Lista, búsqueda y filtro múltiple
@@ -108,7 +128,8 @@ lib/
     ├── workout_list_screen.dart       # Lista de workouts
     ├── workout_form_screen.dart       # Alta/edición de workout
     ├── workout_player_screen.dart     # Reproductor a pantalla completa del workout
-    └── settings_screen.dart           # Configuración (modo noche, extensible)
+    ├── settings_screen.dart           # Configuración (modo noche, importación, extensible)
+    └── import_screen.dart             # Pantalla de importación CSV
 ```
 
 ## Modelo de datos
@@ -161,6 +182,7 @@ Flutter Web (CanvasKit) descarga las imágenes con el navegador, que bloquea las
 - `provider` — manejo de estado (`ChangeNotifier` + `Consumer`).
 - `shared_preferences` — persistencia local.
 - `flutter_markdown` — renderizado de Markdown.
+- `file_picker` — selección de archivos CSV en Web y Android.
 - `image_picker` / `path_provider` — soporte para imágenes (la UI actual usa URL).
 
 ## Comandos útiles
