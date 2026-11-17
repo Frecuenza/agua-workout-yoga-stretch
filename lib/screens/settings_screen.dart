@@ -1,9 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/theme_service.dart';
+import '../services/config_service.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  void _editarDescanso(BuildContext context, ConfigService config) {
+    final controller = TextEditingController(
+      text: '${config.descansoGlobalSegundos}',
+    );
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Descanso entre rutinas'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Segundos',
+              suffixText: 'seg',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _guardar(context, config, controller.text),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => _guardar(context, config, controller.text),
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _guardar(BuildContext context, ConfigService config, String texto) {
+    final valor = int.tryParse(texto.trim()) ?? config.descansoGlobalSegundos;
+    config.setDescansoGlobalSegundos(valor);
+    Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +65,19 @@ class SettingsScreen extends StatelessWidget {
                 secondary: const Icon(Icons.dark_mode),
                 value: theme.modoNoche,
                 onChanged: (value) => theme.setModoNoche(value),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return ListTile(
+                leading: const Icon(Icons.self_improvement),
+                title: const Text('Descanso entre rutinas'),
+                subtitle: Text(
+                  'Valor global por defecto: ${config.descansoGlobalSegundos} seg',
+                ),
+                trailing: const Icon(Icons.edit),
+                onTap: () => _editarDescanso(context, config),
               );
             },
           ),
