@@ -253,31 +253,9 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _modoSeleccion
-              ? '${_seleccionadas.length} ${_seleccionadas.length == 1 ? 'seleccionada' : 'seleccionadas'}'
-              : 'Rutinas',
-        ),
+        automaticallyImplyLeading: false,
+        toolbarHeight: 0,
         backgroundColor: const Color(0xFF6B8E5A),
-        foregroundColor: Colors.white,
-        leading: _modoSeleccion
-            ? IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: 'Cancelar selección',
-                onPressed: _salirSeleccion,
-              )
-            : null,
-        actions: [
-          if (!_modoSeleccion)
-            IconButton(
-              icon: const Icon(Icons.checklist),
-              tooltip: 'Seleccionar rutinas',
-              onPressed: () => setState(() {
-                _modoSeleccion = true;
-                _seleccionadas.clear();
-              }),
-            ),
-        ],
       ),
       body: Consumer2<RutinaService, WorkoutService>(
         builder: (context, service, workoutService, child) {
@@ -326,6 +304,31 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                         icon: const Icon(Icons.filter_list),
                         tooltip: 'Filtrar por workouts',
                         color: _filtrosWorkoutIds.isNotEmpty
+                            ? const Color(0xFF6B8E5A)
+                            : null,
+                        padding: const EdgeInsets.all(12),
+                        constraints: const BoxConstraints(),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Badge(
+                      isLabelVisible: _modoSeleccion && _seleccionadas.isNotEmpty,
+                      label: Text('${_seleccionadas.length}'),
+                      backgroundColor: const Color(0xFF6B8E5A),
+                      child: IconButton(
+                        onPressed: _modoSeleccion
+                            ? _salirSeleccion
+                            : () => setState(() {
+                                _modoSeleccion = true;
+                                _seleccionadas.clear();
+                              }),
+                        icon: Icon(_modoSeleccion
+                            ? Icons.close
+                            : Icons.checklist),
+                        tooltip: _modoSeleccion
+                            ? 'Cancelar selección'
+                            : 'Seleccionar rutinas',
+                        color: _modoSeleccion
                             ? const Color(0xFF6B8E5A)
                             : null,
                         padding: const EdgeInsets.all(12),
