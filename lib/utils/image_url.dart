@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Hosts que ya envían `Access-Control-Allow-Origin` y no necesitan proxy.
 const Set<String> _hostsConCors = {
   'unsplash.com',
@@ -17,12 +15,13 @@ const Set<String> _hostsConCors = {
 
 /// Devuelve una URL apta para `Image.network`.
 ///
-/// En Android se devuelve la URL original sin cambios (no hay CORS en nativo).
-/// En Web, las URLs http(s) de hosts que no se sabe que envíen CORS se
-/// reenvían por `wsrv.nl`, que agrega `access-control-allow-origin: *`.
-/// Así se pueden pegar URLs como las de Storyblok sin que falte la imagen.
+/// En Web se reenvían por `wsrv.nl` los hosts que no se sabe que envíen CORS,
+/// porque el navegador bloquea la imagen si falta esa cabecera.
+/// En Android también se usa el proxy: algunos hosts (por ejemplo Wikimedia)
+/// responden `429` a la IP del dispositivo, pero sí sirven la imagen a través
+/// de `wsrv.nl`. Así las mismas URLs funcionan en Web y en el teléfono.
 String imageUrl(String url) {
-  if (url.trim().isEmpty || !kIsWeb) return url;
+  if (url.trim().isEmpty) return url;
 
   final uri = Uri.tryParse(url.trim());
   if (uri == null ||
