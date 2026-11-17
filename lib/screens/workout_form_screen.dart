@@ -239,51 +239,62 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
               else
                 SliverReorderableList(
                   itemCount: seleccionadas.length,
+                  // Altura fija: en Web el widget que se arrastra se dimensiona
+                  // mal si el item no tiene extent conocido (llega a cubrir
+                  // toda la pantalla con el borde de la tarjeta).
+                  itemExtent: 80,
                   itemBuilder: (context, index) {
                     final r = seleccionadas[index];
-                    return Container(
+                    return SizedBox(
                       key: ValueKey(r.id),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE8D5C4)),
-                      ),
-                      child: ListTile(
-                        leading: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ReorderableDragStartListener(
-                              index: index,
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 4),
-                                child: Icon(
-                                  Icons.drag_indicator,
-                                  color: Color(0xFF8B7355),
+                      height: 80,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE8D5C4)),
+                          ),
+                          child: ListTile(
+                            visualDensity: VisualDensity.compact,
+                            leading: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ReorderableDragStartListener(
+                                  index: index,
+                                  child: const SizedBox(
+                                    width: 32,
+                                    height: 48,
+                                    child: Icon(
+                                      Icons.drag_indicator,
+                                      color: Color(0xFF8B7355),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                            CircleAvatar(
-                              radius: 13,
-                              backgroundColor: const Color(0xFF6B8E5A),
-                              child: Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
+                                CircleAvatar(
+                                  radius: 13,
+                                  backgroundColor: const Color(0xFF6B8E5A),
+                                  child: Text(
+                                    '${index + 1}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
-                        title: Text(r.nombre),
-                        subtitle: Text(_subtitulo(r)),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.close),
-                          tooltip: 'Quitar del workout',
-                          onPressed: () => _toggleRutina(r.id, false),
+                            title: Text(r.nombre),
+                            subtitle: Text(_subtitulo(r)),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.close),
+                              tooltip: 'Quitar del workout',
+                              onPressed: () => _toggleRutina(r.id, false),
+                            ),
+                          ),
                         ),
                       ),
                     );
