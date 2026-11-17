@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'services/rutina_service.dart';
 import 'services/workout_service.dart';
 import 'services/theme_service.dart';
 import 'services/config_service.dart';
+import 'services/tts_service.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final config = ConfigService();
   await config.ready;
+  final tts = TtsService();
+  await tts.initialize();
 
   runApp(
     MultiProvider(
@@ -18,6 +22,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => WorkoutService()),
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider.value(value: config),
+        Provider<TtsService>.value(value: tts),
       ],
       child: const MyApp(),
     ),

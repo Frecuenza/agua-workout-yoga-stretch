@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../services/theme_service.dart';
 import '../services/config_service.dart';
 import 'import_screen.dart';
@@ -79,6 +80,19 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarDescanso(context, config),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return SwitchListTile(
+                secondary: const Icon(Icons.record_voice_over),
+                title: const Text('Leer descripción en voz alta'),
+                subtitle: const Text(
+                  'El título siempre se lee en preparación y descansos',
+                ),
+                value: config.leerDescripcion,
+                onChanged: (value) => config.setLeerDescripcion(value),
               );
             },
           ),

@@ -9,6 +9,7 @@ import '../models/workout.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../services/config_service.dart';
+import '../services/tts_service.dart';
 import '../utils/image_url.dart';
 
 class WorkoutPlayerScreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class WorkoutPlayerScreen extends StatefulWidget {
 
 class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   late final List<Rutina> _rutinas;
+  late final TtsService _tts;
   int _indice = 0;
   bool _auto = true;
   bool _terminado = false;
@@ -37,6 +39,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _tts = context.read<TtsService>();
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
         .map((id) => service.getRutina(id))
@@ -63,6 +66,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   void dispose() {
     _timer?.cancel();
     _descansoTimer?.cancel();
+    _tts.detener();
     super.dispose();
   }
 
@@ -182,6 +186,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       _enDescanso = true;
       _descansoRestante = _descansoSegundos;
     });
+    _leerEnVozAlta();
     _descansoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _descansoRestante == null) return;
       if (_descansoRestante! <= 1) {
@@ -192,8 +197,20 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     });
   }
 
+  void _leerEnVozAlta() {
+    if (_rutinas.isEmpty) return;
+    final objetivo = _preparando ? _rutinas[0] : _rutinas[_indice + 1];
+    final config = context.read<ConfigService>();
+    _tts.hablar(
+      titulo: objetivo.nombre,
+      descripcion: objetivo.description,
+      leerDescripcion: config.leerDescripcion,
+    );
+  }
+
   void _avanzar() {
     final eraPreparacion = _preparando;
+    _tts.detener();
     _descansoTimer?.cancel();
     _descansoTimer = null;
     setState(() {
@@ -208,6 +225,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   void _anterior() {
     if (_enDescanso) {
       if (_preparando) return;
+      _tts.detener();
       _descansoTimer?.cancel();
       _descansoTimer = null;
       setState(() {
