@@ -6,7 +6,7 @@ import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
-import '../utils/image_url.dart';
+import '../widgets/imagen_remota.dart';
 
 class WorkoutFormScreen extends StatefulWidget {
   final Workout? workout;
@@ -82,13 +82,11 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
-      child: Image.network(
-        imageUrl(r.fotoPath!),
+      child: ImagenRemota(
+        url: r.fotoPath!,
         width: 48,
         height: 48,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) =>
-            const Icon(Icons.broken_image, color: Color(0xFF8B7355)),
+        fallback: const Icon(Icons.broken_image, color: Color(0xFF8B7355)),
       ),
     );
   }

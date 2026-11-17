@@ -6,7 +6,7 @@ import '../models/instruccion.dart';
 import '../models/rutina.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
-import '../utils/image_url.dart';
+import '../widgets/imagen_remota.dart';
 
 enum _TipoInstruccion { tiempo, repeticiones }
 
@@ -422,9 +422,8 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                 child: _fotoPath != null && _fotoPath!.isNotEmpty
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(16),
-                        child: Image.network(
-                          imageUrl(_fotoPath!),
-                          fit: BoxFit.cover,
+                        child: ImagenRemota(
+                          url: _fotoPath!,
                           width: 400,
                           height: 400,
                           loadingBuilder: (context, child, loadingProgress) {
@@ -440,26 +439,24 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                               ),
                             );
                           },
-                          errorBuilder: (context, error, stackTrace) {
-                            return Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.broken_image,
-                                  size: 64,
+                          fallback: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.broken_image,
+                                size: 64,
+                                color: Color(0xFF8B7355),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Error cargando imagen',
+                                style: TextStyle(
                                   color: Color(0xFF8B7355),
+                                  fontSize: 12,
                                 ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Error cargando imagen',
-                                  style: TextStyle(
-                                    color: Color(0xFF8B7355),
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     : const Column(

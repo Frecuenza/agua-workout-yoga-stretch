@@ -13,24 +13,31 @@ const Set<String> _hostsConCors = {
   '127.0.0.1',
 };
 
-/// Devuelve una URL apta para `Image.network`.
-///
-/// En Web se reenvían por `wsrv.nl` los hosts que no se sabe que envíen CORS,
-/// porque el navegador bloquea la imagen si falta esa cabecera.
-/// En Android también se usa el proxy: algunos hosts (por ejemplo Wikimedia)
-/// responden `429` a la IP del dispositivo, pero sí sirven la imagen a través
-/// de `wsrv.nl`. Así las mismas URLs funcionan en Web y en el teléfono.
-String imageUrl(String url) {
-  if (url.trim().isEmpty) return url;
+/// Base del proxy de imágenes. Debe aceptar el parámetro `url` con la URL
+/// destino codificada. Para usar un proxy propio, cambiar este valor (por
+/// ejemplo, `https://images.midominio.com/?url=`).
+String imageProxyBaseUrl = 'https://wsrv.nl/?url=';
 
-  final uri = Uri.tryParse(url.trim());
+/// Indica si la imagen debe pasar por el proxy: URLs http(s) de hosts que no
+/// se sabe que envíen CORS. Las rutas locales/no http no se reenvían.
+bool necesitaProxy(String url) {
+  final texto = url.trim();
+  final uri = Uri.tryParse(texto);
   if (uri == null ||
       (uri.scheme != 'http' && uri.scheme != 'https') ||
       uri.host.isEmpty) {
-    return url;
+    return false;
   }
-
-  if (_hostsConCors.contains(uri.host.toLowerCase())) return url;
-
-  return 'https://wsrv.nl/?url=${Uri.encodeQueryComponent(uri.toString())}';
+  return !_hostsConCors.contains(uri.host.toLowerCase());
 }
+
+/// Devuelve la URL para cargar la imagen a través del proxy configurado.
+/// Si no hace falta proxy, devuelve la URL original sin cambios.
+String imageUrlProxy(String url) {
+  final texto = url.trim();
+  if (!necesitaProxy(texto)) return texto;
+  return '$imageProxyBaseUrl${Uri.encodeQueryComponent(texto)}';
+}
+
+/// Compatibilidad con el código existente.
+String imageUrl(String url) => imageUrlProxy(url);

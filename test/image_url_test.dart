@@ -16,4 +16,19 @@ void main() {
     expect(imageUrl('/tmp/foto.png'), '/tmp/foto.png');
     expect(imageUrl(''), '');
   });
+
+  test('se puede configurar un proxy propio', () {
+    final original = imageProxyBaseUrl;
+    imageProxyBaseUrl = 'https://images.midominio.com/?url=';
+    try {
+      expect(
+        imageUrlProxy('https://ejemplo.com/a.png'),
+        startsWith('https://images.midominio.com/?url='),
+      );
+      expect(necesitaProxy('https://images.unsplash.com/a.png'), isFalse);
+      expect(necesitaProxy('/tmp/a.png'), isFalse);
+    } finally {
+      imageProxyBaseUrl = original;
+    }
+  });
 }

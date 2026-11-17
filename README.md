@@ -149,8 +149,10 @@ lib/
 │   ├── csv_import_service.dart        # Parser CSV + importación y vinculación
 │   └── tts_service.dart               # Síntesis de voz del sistema
 ├── utils/
-│   ├── image_url.dart                 # Proxy CORS automático para imágenes en Web
+│   ├── image_url.dart                 # URL del proxy de imágenes (configurable)
 │   └── nombres.dart                   # Normalización de nombres para vínculos
+├── widgets/
+│   └── imagen_remota.dart             # Imagen con fallback directo ↔ proxy
 └── screens/
     ├── home_screen.dart               # Navegación inferior (Workouts / Rutinas / Config.)
     ├── rutina_list_screen.dart        # Lista, búsqueda y filtro múltiple
@@ -207,9 +209,13 @@ El descanso de cada workout se guarda dentro del JSON de `workout_workouts`, en 
 
 Al ser almacenamiento local del dispositivo/navegador, **no hay sincronización entre plataformas**. Borrar los datos de la app reinicia el contenido.
 
-### Imágenes y CORS en Web
+### Imágenes, CORS y proxy
 
-Flutter Web (CanvasKit) descarga las imágenes con el navegador, que bloquea las respuestas de servidores que no envían `Access-Control-Allow-Origin` (por ejemplo, URLs de Storyblok). Para que cualquier URL pegada funcione, `utils/image_url.dart` reenvía automáticamente esas imágenes por el proxy público `wsrv.nl`, que sí agrega el header CORS. Es transparente: se guarda la URL original y solo se reescribe al mostrarla en Web. En Android se usa la URL directa. Los hosts conocidos con CORS (Unsplash, Picsum, etc.) no se reenvían.
+En Web, el navegador bloquea imágenes de servidores que no envían `Access-Control-Allow-Origin` (por ejemplo, URLs de Storyblok). En Android, algunos hosts (como Wikimedia) responden `429` a la IP del dispositivo. Por eso `widgets/imagen_remota.dart` hace **dos intentos**: en Web prueba primero el proxy y después la URL directa; en nativo prueba primero la directa y después el proxy. Si ambos fallan, muestra un ícono de imagen rota. La URL guardada siempre es la original.
+
+El proxy por defecto es `https://wsrv.nl/?url=` y se configura en `lib/utils/image_url.dart` con la variable `imageProxyBaseUrl`. Para usar un **proxy propio** (recomendado si querés evitar depender de un servicio público), cambiá ese valor por el de tu servicio; debe aceptar la URL destino codificada en el parámetro `url` (por ejemplo `https://images.midominio.com/?url=`). Los hosts conocidos con CORS (Unsplash, Picsum, etc.) y las rutas locales nunca se reenvían.
+
+Si vas a montar tu propio proxy, necesitás HTTPS, una lista blanca de hosts permitidos (para evitar abusos tipo SSRF), límite de tráfico y caché. El CSV de ejemplo usa imágenes de Wikimedia; también podés descargarlas y ponerlas como recursos locales para no depender de ningún proxy.
 
 ## Dependencias principales
 
