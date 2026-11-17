@@ -1,10 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
+
+import '../models/instruccion.dart';
 import '../models/rutina.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../utils/image_url.dart';
+
+enum _TipoInstruccion { tiempo, repeticiones }
+
+class _InstruccionForm {
+  final TextEditingController texto;
+  final TextEditingController cantidad;
+  _TipoInstruccion tipo;
+
+  _InstruccionForm({
+    String texto = '',
+    String cantidad = '',
+    this.tipo = _TipoInstruccion.tiempo,
+  }) : texto = TextEditingController(text: texto),
+       cantidad = TextEditingController(text: cantidad);
+
+  void dispose() {
+    texto.dispose();
+    cantidad.dispose();
+  }
+}
 
 class RutinaFormScreen extends StatefulWidget {
   final Rutina? rutina;
@@ -19,8 +41,8 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
   late final TextEditingController _duracionController;
   late final TextEditingController _repeticionesController;
   late final TextEditingController _descriptionController;
+  final List<_InstruccionForm> _instrucciones = [];
   String? _fotoPath;
-  bool _esSegundos = false;
   bool _editandoDescripcion = false;
   late Set<String> _workoutIds;
 
@@ -33,23 +55,41 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
           ? widget.rutina!.duracion.toString()
           : '',
     );
-    _esSegundos = widget.rutina?.esSegundos ?? false;
     _repeticionesController = TextEditingController(
-      text: widget.rutina != null && widget.rutina!.repeticiones > 0
+      text:
+          widget.rutina != null &&
+              widget.rutina!.repeticiones > 0 &&
+              widget.rutina!.duracion <= 0
           ? widget.rutina!.repeticiones.toString()
           : '',
     );
-    _descriptionController = TextEditingController(text: widget.rutina?.description);
-    _editandoDescripcion = widget.rutina?.description == null ||
+    for (final instruccion in widget.rutina?.instrucciones ?? const []) {
+      _instrucciones.add(
+        _InstruccionForm(
+          texto: instruccion.texto,
+          cantidad: instruccion.porTiempo
+              ? '${instruccion.duracionSegundos}'
+              : '${instruccion.repeticiones}',
+          tipo: instruccion.porTiempo
+              ? _TipoInstruccion.tiempo
+              : _TipoInstruccion.repeticiones,
+        ),
+      );
+    }
+    _descriptionController = TextEditingController(
+      text: widget.rutina?.description,
+    );
+    _editandoDescripcion =
+        widget.rutina?.description == null ||
         widget.rutina!.description!.trim().isEmpty;
     _fotoPath = widget.rutina?.fotoPath;
     _workoutIds = widget.rutina == null
         ? <String>{}
         : context
-            .read<WorkoutService>()
-            .workoutsContaining(widget.rutina!.id)
-            .map((w) => w.id)
-            .toSet();
+              .read<WorkoutService>()
+              .workoutsContaining(widget.rutina!.id)
+              .map((w) => w.id)
+              .toSet();
   }
 
   @override
@@ -58,6 +98,9 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
     _duracionController.dispose();
     _repeticionesController.dispose();
     _descriptionController.dispose();
+    for (final instruccion in _instrucciones) {
+      instruccion.dispose();
+    }
     super.dispose();
   }
 
@@ -67,27 +110,101 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
     if (dur.isEmpty && rep.isEmpty) {
       return 'Ingresa duración o repeticiones';
     }
-    if (v != null && v.trim().isNotEmpty && int.tryParse(v.trim()) == null) {
-      return 'Número inválido';
+    if (dur.isNotEmpty && rep.isNotEmpty) {
+      return 'Usa duración o repeticiones, no ambas';
     }
+    // El campo vacío es válido cuando el otro tiene el valor.
+    if (v == null || v.trim().isEmpty) return null;
+    return _validarNumero(v);
+  }
+
+  /// Al escribir una opción se limpia la otra: la rutina usa una sola.
+  void _exclusividad(String campo, String valor) {
+    if (valor.trim().isEmpty) return;
+    if (campo == 'duracion') {
+      _repeticionesController.clear();
+    } else {
+      _duracionController.clear();
+    }
+  }
+
+  String? _validarNumero(String? v) {
+    if (v == null || v.trim().isEmpty) return 'Requerido';
+    final numero = int.tryParse(v.trim());
+    if (numero == null || numero <= 0) return 'Número inválido';
     return null;
+  }
+
+  String? _validarTexto(String? v) =>
+      v == null || v.trim().isEmpty ? 'Requerido' : null;
+
+  int _suma(bool Function(_InstruccionForm) filtro) => _instrucciones
+      .where(filtro)
+      .fold(
+        0,
+        (total, instruccion) =>
+            total + (int.tryParse(instruccion.cantidad.text.trim()) ?? 0),
+      );
+
+  void _agregarInstruccion() {
+    setState(() => _instrucciones.add(_InstruccionForm()));
+  }
+
+  void _eliminarInstruccion(int index) {
+    setState(() {
+      _instrucciones.removeAt(index).dispose();
+    });
+  }
+
+  void _moverInstruccion(int index, int delta) {
+    final destino = index + delta;
+    if (destino < 0 || destino >= _instrucciones.length) return;
+    setState(() {
+      final instruccion = _instrucciones.removeAt(index);
+      _instrucciones.insert(destino, instruccion);
+    });
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final service = context.read<RutinaService>();
+
+    final instrucciones = <Instruccion>[];
+    for (final instruccion in _instrucciones) {
+      final cantidad = int.parse(instruccion.cantidad.text.trim());
+      instrucciones.add(
+        Instruccion(
+          texto: instruccion.texto.text.trim(),
+          duracionSegundos: instruccion.tipo == _TipoInstruccion.tiempo
+              ? cantidad
+              : 0,
+          repeticiones: instruccion.tipo == _TipoInstruccion.repeticiones
+              ? cantidad
+              : 0,
+        ),
+      );
+    }
+
+    // Con instrucciones, la duración y repeticiones de la rutina son la suma.
+    // Sin instrucciones, se guarda solo una: si llegaran ambos, gana duración.
+    final duracionDirecta = int.tryParse(_duracionController.text.trim()) ?? 0;
+    final repeticionesDirectas =
+        int.tryParse(_repeticionesController.text.trim()) ?? 0;
+    final duracion = instrucciones.isNotEmpty
+        ? instrucciones.fold(0, (total, i) => total + i.duracionSegundos)
+        : duracionDirecta;
+    final repeticiones = instrucciones.isNotEmpty
+        ? instrucciones.fold(0, (total, i) => total + i.repeticiones)
+        : (duracion > 0 ? 0 : repeticionesDirectas);
+
     final rutina = Rutina(
       id: widget.rutina?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       nombre: _nombreController.text.trim(),
-      duracion: _duracionController.text.trim().isEmpty
-          ? 0
-          : int.parse(_duracionController.text),
-      esSegundos: _esSegundos,
-      repeticiones: _repeticionesController.text.trim().isEmpty
-          ? 0
-          : int.parse(_repeticionesController.text),
+      duracion: duracion,
+      repeticiones: repeticiones,
       fotoPath: _fotoPath,
       description: _descriptionController.text.trim(),
+      instrucciones: instrucciones,
     );
     if (widget.rutina != null) {
       service.updateRutina(rutina);
@@ -125,7 +242,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                const Text(
                   'URL de la foto',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
@@ -162,6 +279,114 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
     );
   }
 
+  Widget _instruccionTile(_InstruccionForm instruccion, int index) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9F5F0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8D5C4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: const Color(0xFF6B8E5A),
+                child: Text(
+                  '${index + 1}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextFormField(
+                  controller: instruccion.texto,
+                  decoration: InputDecoration(
+                    border: const UnderlineInputBorder(),
+                    labelText: 'Instrucción ${index + 1}',
+                  ),
+                  validator: _validarTexto,
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.arrow_upward, size: 18),
+                tooltip: 'Subir',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: index > 0
+                    ? () => _moverInstruccion(index, -1)
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                icon: const Icon(Icons.arrow_downward, size: 18),
+                tooltip: 'Bajar',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: index < _instrucciones.length - 1
+                    ? () => _moverInstruccion(index, 1)
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, size: 18),
+                tooltip: 'Eliminar',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => _eliminarInstruccion(index),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SegmentedButton<_TipoInstruccion>(
+                segments: const [
+                  ButtonSegment(
+                    value: _TipoInstruccion.tiempo,
+                    label: Text('Tiempo'),
+                    icon: Icon(Icons.timer, size: 16),
+                  ),
+                  ButtonSegment(
+                    value: _TipoInstruccion.repeticiones,
+                    label: Text('Reps'),
+                    icon: Icon(Icons.repeat, size: 16),
+                  ),
+                ],
+                selected: {instruccion.tipo},
+                onSelectionChanged: (seleccion) {
+                  if (seleccion.isEmpty) return;
+                  setState(() => instruccion.tipo = seleccion.first);
+                },
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: instruccion.cantidad,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    border: const UnderlineInputBorder(),
+                    labelText: instruccion.tipo == _TipoInstruccion.tiempo
+                        ? 'Duración'
+                        : 'Repeticiones',
+                    suffixText: instruccion.tipo == _TipoInstruccion.tiempo
+                        ? 'seg'
+                        : 'rep',
+                  ),
+                  validator: _validarNumero,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -179,58 +404,73 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
               child: Container(
                 width: 400,
                 height: 400,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8D5C4),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: _fotoPath != null && _fotoPath!.isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Image.network(
-                        imageUrl(_fotoPath!),
-                        fit: BoxFit.cover,
-                        width: 400,
-                        height: 400,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return Center(
-                            child: CircularProgressIndicator(
-                              value: loadingProgress.expectedTotalBytes != null
-                                  ? loadingProgress.cumulativeBytesLoaded /
-                                      loadingProgress.expectedTotalBytes!
-                                  : null,
-                              color: const Color(0xFF6B8E5A),
-                            ),
-                          );
-                        },
-                        errorBuilder: (context, error, stackTrace) {
-                          return Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.broken_image, size: 64, color: Color(0xFF8B7355)),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Error cargando imagen',
-                                style: TextStyle(color: Color(0xFF8B7355), fontSize: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8D5C4),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: _fotoPath != null && _fotoPath!.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.network(
+                          imageUrl(_fotoPath!),
+                          fit: BoxFit.cover,
+                          width: 400,
+                          height: 400,
+                          loadingBuilder: (context, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            return Center(
+                              child: CircularProgressIndicator(
+                                value:
+                                    loadingProgress.expectedTotalBytes != null
+                                    ? loadingProgress.cumulativeBytesLoaded /
+                                          loadingProgress.expectedTotalBytes!
+                                    : null,
+                                color: const Color(0xFF6B8E5A),
                               ),
-                            ],
-                          );
-                        },
-                      ),
-                    )
-                  : const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.photo_camera, size: 64, color: Color(0xFF8B7355)),
-                        SizedBox(height: 8),
-                        Text(
-                          'Sin imagen',
-                          style: TextStyle(color: Color(0xFF8B7355), fontSize: 14),
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) {
+                            return Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.broken_image,
+                                  size: 64,
+                                  color: Color(0xFF8B7355),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Error cargando imagen',
+                                  style: TextStyle(
+                                    color: Color(0xFF8B7355),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
-                      ],
-                    ),
+                      )
+                    : const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.photo_camera,
+                            size: 64,
+                            color: Color(0xFF8B7355),
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'Sin imagen',
+                            style: TextStyle(
+                              color: Color(0xFF8B7355),
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
-          ),
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.center,
@@ -247,64 +487,78 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                 border: UnderlineInputBorder(),
                 labelText: 'Nombre de la rutina',
               ),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Requerido' : null,
+              validator: _validarTexto,
             ),
             const SizedBox(height: 16),
+            if (_instrucciones.isEmpty)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _duracionController,
+                      decoration: const InputDecoration(
+                        border: UnderlineInputBorder(),
+                        labelText: 'Duración (segundos)',
+                        suffixText: 'seg',
+                      ),
+                      keyboardType: TextInputType.number,
+                      validator: _validarCantidad,
+                      onChanged: (value) => _exclusividad('duracion', value),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _repeticionesController,
+                      decoration: const InputDecoration(
+                        border: UnderlineInputBorder(),
+                        labelText: 'Repeticiones',
+                      ),
+                      keyboardType: TextInputType.number,
+                      validator: _validarCantidad,
+                      onChanged: (value) =>
+                          _exclusividad('repeticiones', value),
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 24),
             Row(
               children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _duracionController,
-                    decoration: InputDecoration(
-                      border: const UnderlineInputBorder(),
-                      labelText: 'Duracion',
-                      suffixIcon: Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: SizedBox(
-                          height: 32,
-                          width: 52,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _esSegundos = !_esSegundos;
-                              });
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _esSegundos
-                                  ? const Color(0xFF6B8E5A)
-                                  : Colors.grey.shade400,
-                              foregroundColor: Colors.white,
-                              padding: EdgeInsets.zero,
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(
-                              _esSegundos ? 'SEG' : 'MIN',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    keyboardType: TextInputType.number,
-                    validator: _validarCantidad,
-                  ),
+                const Text(
+                  'Instrucciones',
+                  style: TextStyle(fontSize: 16, color: Color(0xFF6B8E5A)),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _repeticionesController,
-                    decoration: const InputDecoration(
-                      border: UnderlineInputBorder(),
-                      labelText: 'Repeticiones',
-                    ),
-                    keyboardType: TextInputType.number,
-                    validator: _validarCantidad,
-                  ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: _agregarInstruccion,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Agregar'),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            if (_instrucciones.isEmpty)
+              const Text(
+                'Sin instrucciones. Al agregarlas, se omiten la duración y '
+                'repeticiones de arriba: la rutina usará la suma de cada paso.',
+                style: TextStyle(color: Color(0xFF8B7355), fontSize: 13),
+              )
+            else ...[
+              Text(
+                'Total: ${_suma((i) => i.tipo == _TipoInstruccion.tiempo)} seg · '
+                '${_suma((i) => i.tipo == _TipoInstruccion.repeticiones)} rep',
+                style: const TextStyle(
+                  color: Color(0xFF6B8E5A),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ..._instrucciones.asMap().entries.map(
+                (entry) => _instruccionTile(entry.value, entry.key),
+              ),
+            ],
+            const SizedBox(height: 24),
             Row(
               children: [
                 const Text(
@@ -358,11 +612,11 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                         autofocus: true,
                       )
                     : (_descriptionController.text.trim().isEmpty
-                        ? const Text(
-                            'Sin descripción. Toca para agregar Markdown.',
-                            style: TextStyle(color: Color(0xFF8B7355)),
-                          )
-                        : MarkdownBody(data: _descriptionController.text)),
+                          ? const Text(
+                              'Sin descripción. Toca para agregar Markdown.',
+                              style: TextStyle(color: Color(0xFF8B7355)),
+                            )
+                          : MarkdownBody(data: _descriptionController.text)),
               ),
             ),
             const SizedBox(height: 24),
@@ -374,7 +628,9 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             Consumer<WorkoutService>(
               builder: (context, workoutService, _) {
                 if (workoutService.workouts.isEmpty) {
-                  return const Text('No hay workouts. Crea uno desde la pestaña Workouts.');
+                  return const Text(
+                    'No hay workouts. Crea uno desde la pestaña Workouts.',
+                  );
                 }
                 return Column(
                   children: workoutService.workouts.map((w) {
@@ -402,7 +658,10 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                 backgroundColor: const Color(0xFF6B8E5A),
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              child: const Text('Guardar Rutina', style: TextStyle(fontSize: 16)),
+              child: const Text(
+                'Guardar Rutina',
+                style: TextStyle(fontSize: 16),
+              ),
             ),
           ],
         ),

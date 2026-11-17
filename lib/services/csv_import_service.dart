@@ -18,7 +18,6 @@ class _Fila {
   final int numero;
   final String nombre;
   final int duracion;
-  final bool esSegundos;
   final int repeticiones;
   final String? fotoPath;
   final String? description;
@@ -28,7 +27,6 @@ class _Fila {
     required this.numero,
     required this.nombre,
     required this.duracion,
-    required this.esSegundos,
     required this.repeticiones,
     required this.fotoPath,
     required this.description,
@@ -176,11 +174,15 @@ class CsvImportService {
         continue;
       }
       final unidad = normalizarClave(celda(fila, 'unidad'));
-      final esSegundos = unidad == 'seg' ||
-          unidad == 'segundos' ||
-          unidad == 's' ||
-          unidad == 'secs' ||
-          unidad == 'seconds';
+      // Por compatibilidad se acepta la columna "unidad": si dice min,
+      // se convierte a segundos porque la app solo trabaja con segundos.
+      final enMinutos = unidad == 'min' ||
+          unidad == 'minutos' ||
+          unidad == 'm' ||
+          unidad == 'mins' ||
+          unidad == 'minute' ||
+          unidad == 'minutes';
+      final duracionSegundos = enMinutos ? duracion * 60 : duracion;
       final foto = celda(fila, 'foto');
       final descripcion = celda(fila, 'descripcion');
       final nombresWorkout = celda(fila, 'workout')
@@ -192,9 +194,9 @@ class CsvImportService {
       resultado.add(_Fila(
         numero: numero,
         nombre: nombre,
-        duracion: duracion,
-        esSegundos: esSegundos,
-        repeticiones: repeticiones,
+        duracion: duracionSegundos,
+        // Una rutina usa duración O repeticiones, nunca ambas.
+        repeticiones: duracionSegundos > 0 ? 0 : repeticiones,
         fotoPath: foto.isEmpty ? null : foto,
         description: descripcion.isEmpty ? null : descripcion,
         workouts: nombresWorkout,
@@ -225,7 +227,6 @@ class CsvImportService {
           id: id,
           nombre: f.nombre,
           duracion: f.duracion,
-          esSegundos: f.esSegundos,
           repeticiones: f.repeticiones,
           fotoPath: f.fotoPath,
           description: f.description,

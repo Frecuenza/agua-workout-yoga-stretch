@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../services/theme_service.dart';
 import '../services/config_service.dart';
 import 'import_screen.dart';
@@ -35,6 +36,132 @@ class SettingsScreen extends StatelessWidget {
             FilledButton(
               onPressed: () => _guardar(context, config, controller.text),
               child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _editarIntervalo(BuildContext context, ConfigService config) {
+    final controller = TextEditingController(
+      text: '${config.intervaloRepeticiones}',
+    );
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Intervalo de repeticiones'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Segundos entre repeticiones',
+              suffixText: 'seg',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (_) =>
+                _guardarIntervalo(context, config, controller.text),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  _guardarIntervalo(context, config, controller.text),
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _guardarIntervalo(
+    BuildContext context,
+    ConfigService config,
+    String texto,
+  ) {
+    final valor = int.tryParse(texto.trim()) ?? config.intervaloRepeticiones;
+    config.setIntervaloRepeticiones(valor);
+    Navigator.pop(context);
+  }
+
+  void _editarConteo(BuildContext context, ConfigService config) {
+    final controller = TextEditingController(text: '${config.segundosConteo}');
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Segundos de conteo'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Avisar cuando queden',
+              suffixText: 'seg',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (_) =>
+                _guardarConteo(context, config, controller.text),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => _guardarConteo(context, config, controller.text),
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _guardarConteo(
+    BuildContext context,
+    ConfigService config,
+    String texto,
+  ) {
+    final valor = int.tryParse(texto.trim()) ?? config.segundosConteo;
+    config.setSegundosConteo(valor);
+    Navigator.pop(context);
+  }
+
+  void _editarLecturaVoz(BuildContext context, ConfigService config) {
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Lectura en voz alta'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Qué se lee en preparación y descansos:'),
+              const SizedBox(height: 8),
+              for (final modo in ModoLecturaVoz.values)
+                RadioListTile<ModoLecturaVoz>(
+                  title: Text(modo.etiqueta),
+                  value: modo,
+                  groupValue: config.modoLecturaVoz,
+                  onChanged: (value) {
+                    if (value != null) config.setModoLecturaVoz(value);
+                    Navigator.pop(context);
+                  },
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
             ),
           ],
         );
@@ -79,6 +206,58 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarDescanso(context, config),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return ListTile(
+                leading: const Icon(Icons.repeat),
+                title: const Text('Intervalo de repeticiones'),
+                subtitle: Text(
+                  'Cada ${config.intervaloRepeticiones} seg: instrucciones y '
+                  'rutinas por repeticiones',
+                ),
+                trailing: const Icon(Icons.edit),
+                onTap: () => _editarIntervalo(context, config),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return ListTile(
+                leading: const Icon(Icons.countertops),
+                title: const Text('Segundos de conteo'),
+                subtitle: Text(
+                  'Aviso a ${config.segundosConteo} seg del final '
+                  '(instrucciones, rutinas, preparación y descansos)',
+                ),
+                trailing: const Icon(Icons.edit),
+                onTap: () => _editarConteo(context, config),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return ListTile(
+                leading: const Icon(Icons.record_voice_over),
+                title: const Text('Lectura en voz alta'),
+                subtitle: Text(config.modoLecturaVoz.etiqueta),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _editarLecturaVoz(context, config),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return SwitchListTile(
+                secondary: const Icon(Icons.volume_up),
+                title: const Text('Leer instrucciones'),
+                subtitle: const Text(
+                  'Lee cada paso y su duración o repeticiones al iniciarlo',
+                ),
+                value: config.leerInstrucciones,
+                onChanged: (value) => config.setLeerInstrucciones(value),
               );
             },
           ),
