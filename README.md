@@ -17,6 +17,7 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
   - Buscador en vivo (sin presionar Enter) por nombre de rutina o de workout.
   - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
 - **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** con cuenta regresiva (solo para rutinas con duración; las de repeticiones requieren avance manual) y pantalla final de "Workout completado".
+- **Descanso entre rutinas**: se configura globalmente en "Config." (por defecto 30 segundos). Al dar ▶ aparece un diálogo para ajustarlo antes de empezar, y también se puede modificar durante la reproducción. El valor elegido se guarda **por workout**, por lo que la próxima vez se recuerda. Entre rutinas se muestra una pantalla de descanso con cuenta regresiva y opción de saltarlo.
 - **Modo noche**: se activa desde la pestaña "Config." y se guarda la preferencia.
 - **Persistencia local** con `shared_preferences` (JSON). No requiere backend.
 - Imagen con **frame 1:1** (400×400) centrado en el formulario.
@@ -89,14 +90,15 @@ Luego abrí **http://localhost:8080** en el navegador.
 
 ```
 lib/
-├── main.dart                          # Entry point + MultiProvider (Rutina, Workout, Theme)
+├── main.dart                          # Entry point + MultiProvider (Rutina, Workout, Theme, Config)
 ├── models/
 │   ├── rutina.dart                    # Modelo Rutina + toJson/fromJson
 │   └── workout.dart                   # Modelo Workout + copyWith + toJson/fromJson
 ├── services/
 │   ├── rutina_service.dart            # CRUD de rutinas en SharedPreferences
 │   ├── workout_service.dart           # CRUD de workouts + gestión de pertenencias
-│   └── theme_service.dart             # Preferencia de modo noche
+│   ├── theme_service.dart             # Preferencia de modo noche
+│   └── config_service.dart            # Descanso global entre rutinas
 ├── utils/
 │   └── image_url.dart                 # Proxy CORS automático para imágenes en Web
 └── screens/
@@ -133,6 +135,7 @@ lib/
 | `descripcion` | `String?` | Texto en Markdown |
 | `rutinaIds` | `List<String>` | IDs de las rutinas incluidas |
 | `fechaCreacion` | `DateTime` | Fecha de creación |
+| `descansoSegundos` | `int?` | Descanso propio del workout (`null` = usar el global) |
 
 ## Persistencia
 
@@ -143,6 +146,9 @@ Los datos se guardan localmente como JSON en `shared_preferences`:
 | `workout_rutinas` | Lista de rutinas |
 | `workout_workouts` | Lista de workouts |
 | `modo_noche` | Preferencia de tema oscuro (`bool`) |
+| `descanso_global_segundos` | Descanso por defecto entre rutinas (`int`, 30 por defecto) |
+
+El descanso de cada workout se guarda dentro del JSON de `workout_workouts`, en el campo `descansoSegundos`.
 
 Al ser almacenamiento local del dispositivo/navegador, **no hay sincronización entre plataformas**. Borrar los datos de la app reinicia el contenido.
 

@@ -6,12 +6,18 @@ class Workout {
   final List<String> rutinaIds;
   final DateTime fechaCreacion;
 
+  /// Descanso entre rutinas, en segundos. `null` = usar el global de la app.
+  final int? descansoSegundos;
+
+  static const Object _sinCambio = Object();
+
   Workout({
     required this.id,
     required this.nombre,
     this.descripcion,
     List<String>? rutinaIds,
     DateTime? fechaCreacion,
+    this.descansoSegundos,
   })  : rutinaIds = rutinaIds ?? <String>[],
         fechaCreacion = fechaCreacion ?? DateTime.now();
 
@@ -21,6 +27,7 @@ class Workout {
     String? descripcion,
     List<String>? rutinaIds,
     DateTime? fechaCreacion,
+    Object? descansoSegundos = _sinCambio,
   }) {
     return Workout(
       id: id ?? this.id,
@@ -28,6 +35,9 @@ class Workout {
       descripcion: descripcion ?? this.descripcion,
       rutinaIds: rutinaIds ?? this.rutinaIds,
       fechaCreacion: fechaCreacion ?? this.fechaCreacion,
+      descansoSegundos: identical(descansoSegundos, _sinCambio)
+          ? this.descansoSegundos
+          : descansoSegundos as int?,
     );
   }
 
@@ -37,6 +47,7 @@ class Workout {
         'descripcion': descripcion,
         'rutinaIds': rutinaIds,
         'fechaCreacion': fechaCreacion.toIso8601String(),
+        'descansoSegundos': descansoSegundos,
       };
 
   factory Workout.fromJson(Map<String, dynamic> json) => Workout(
@@ -45,5 +56,6 @@ class Workout {
         descripcion: json['descripcion'],
         rutinaIds: (json['rutinaIds'] as List?)?.cast<String>().toList() ?? [],
         fechaCreacion: DateTime.parse(json['fechaCreacion']),
+        descansoSegundos: json['descansoSegundos'] as int?,
       );
 }

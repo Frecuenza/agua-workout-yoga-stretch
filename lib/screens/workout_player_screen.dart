@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../services/rutina_service.dart';
+import '../services/workout_service.dart';
+import '../services/config_service.dart';
 import '../utils/image_url.dart';
 
 class WorkoutPlayerScreen extends StatefulWidget {
@@ -23,6 +25,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   Timer? _timer;
   int? _restante;
 
+  late int _descansoSegundos;
+  bool _enDescanso = false;
+  int? _descansoRestante;
+  Timer? _descansoTimer;
+  bool _inicioConfirmado = false;
+
   @override
   void initState() {
     super.initState();
@@ -31,20 +39,101 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
         .map((id) => service.getRutina(id))
         .whereType<Rutina>()
         .toList();
-    _configurarTimer();
+
+    final config = context.read<ConfigService>();
+    _descansoSegundos =
+        widget.workout.descansoSegundos ?? config.descansoGlobalSegundos;
+
+    if (_rutinas.isEmpty) {
+      _inicioConfirmado = true;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _mostrarDialogoDescanso(inicial: true);
+      });
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _descansoTimer?.cancel();
     super.dispose();
   }
 
   bool get _puedeAuto =>
       _indice < _rutinas.length && _rutinas[_indice].duracion > 0;
 
+  void _mostrarDialogoDescanso({required bool inicial}) {
+    final controller = TextEditingController(text: '$_descansoSegundos');
+    showDialog(
+      context: context,
+      barrierDismissible: !inicial,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(
+            inicial ? 'Descanso entre rutinas' : 'Modificar descanso',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                inicial
+                    ? 'Elegí cuántos segundos de descanso habrá entre rutinas. Se guardará para este workout.'
+                    : 'El nuevo valor se guardará para este workout.',
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                textAlign: TextAlign.center,
+                decoration: const InputDecoration(
+                  labelText: 'Descanso (segundos)',
+                  suffixText: 'seg',
+                  border: OutlineInputBorder(),
+                ),
+                onSubmitted: (_) => _confirmarDescanso(
+                  controller.text,
+                  inicial: inicial,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            if (!inicial)
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancelar'),
+              ),
+            FilledButton(
+              onPressed: () => _confirmarDescanso(
+                controller.text,
+                inicial: inicial,
+              ),
+              child: Text(inicial ? 'Iniciar' : 'Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _confirmarDescanso(String texto, {required bool inicial}) {
+    final valor = int.tryParse(texto.trim()) ?? _descansoSegundos;
+    final segundos = valor < 0 ? 0 : valor;
+    setState(() {
+      _descansoSegundos = segundos;
+      if (inicial) _inicioConfirmado = true;
+    });
+    context.read<WorkoutService>().setDescanso(widget.workout.id, segundos);
+    Navigator.pop(context);
+    if (inicial) _configurarTimer();
+  }
+
   void _configurarTimer() {
     _timer?.cancel();
+    if (!_inicioConfirmado || _enDescanso) return;
     if (_auto && _puedeAuto) {
       final r = _rutinas[_indice];
       _restante = r.esSegundos ? r.duracion : r.duracion * 60;
@@ -63,18 +152,57 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   }
 
   void _siguiente() {
+    _timer?.cancel();
+    _restante = null;
     if (_indice < _rutinas.length - 1) {
-      _indice++;
-      _configurarTimer();
-      setState(() {});
+      if (_descansoSegundos > 0) {
+        _iniciarDescanso();
+      } else {
+        _avanzar();
+      }
     } else {
-      _timer?.cancel();
-      _restante = null;
       setState(() => _terminado = true);
     }
   }
 
+  void _iniciarDescanso() {
+    _descansoTimer?.cancel();
+    setState(() {
+      _enDescanso = true;
+      _descansoRestante = _descansoSegundos;
+    });
+    _descansoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _descansoRestante == null) return;
+      if (_descansoRestante! <= 1) {
+        _avanzar();
+      } else {
+        setState(() => _descansoRestante = _descansoRestante! - 1);
+      }
+    });
+  }
+
+  void _avanzar() {
+    _descansoTimer?.cancel();
+    _descansoTimer = null;
+    setState(() {
+      _enDescanso = false;
+      _descansoRestante = null;
+      _indice++;
+    });
+    _configurarTimer();
+  }
+
   void _anterior() {
+    if (_enDescanso) {
+      _descansoTimer?.cancel();
+      _descansoTimer = null;
+      setState(() {
+        _enDescanso = false;
+        _descansoRestante = null;
+      });
+      _configurarTimer();
+      return;
+    }
     if (_indice > 0) {
       _indice--;
       _configurarTimer();
@@ -104,6 +232,27 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
           foregroundColor: Colors.white,
         ),
         body: const Center(child: Text('Este workout no tiene rutinas.')),
+      );
+    }
+
+    if (!_inicioConfirmado) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const CircularProgressIndicator(color: Color(0xFF6B8E5A)),
+                const SizedBox(height: 24),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Salir', style: TextStyle(color: Colors.white70)),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
@@ -138,6 +287,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                         onPressed: () {
                           _indice = 0;
                           _terminado = false;
+                          _enDescanso = false;
+                          _descansoRestante = null;
                           _configurarTimer();
                           setState(() {});
                         },
@@ -163,6 +314,69 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_enDescanso) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.self_improvement,
+                    size: 100, color: Color(0xFF6B8E5A)),
+                const SizedBox(height: 24),
+                const Text(
+                  'Descanso',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Siguiente: ${_rutinas[_indice + 1].nombre}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                Text(
+                  _formatear(_descansoRestante ?? 0),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 72,
+                    fontWeight: FontWeight.bold,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 40),
+                FilledButton.icon(
+                  onPressed: _avanzar,
+                  icon: const Icon(Icons.skip_next),
+                  label: const Text('Saltar descanso'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF6B8E5A),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: _anterior,
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('Volver a la rutina anterior'),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                ),
+              ],
             ),
           ),
         ),
@@ -346,6 +560,28 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                           value: _auto && _puedeAuto,
                           onChanged: _puedeAuto ? _toggleAuto : null,
                           activeThumbColor: const Color(0xFF6B8E5A),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.self_improvement,
+                            color: Colors.white60, size: 20),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Descanso: $_descansoSegundos seg',
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: () =>
+                              _mostrarDialogoDescanso(inicial: false),
+                          icon: const Icon(Icons.edit, size: 16),
+                          label: const Text('Modificar'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFA8D08D),
+                          ),
                         ),
                       ],
                     ),

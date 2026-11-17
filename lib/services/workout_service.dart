@@ -58,6 +58,15 @@ class WorkoutService with ChangeNotifier {
     }
   }
 
+  // Guarda el descanso de un workout (null = volver al global)
+  Future<void> setDescanso(String workoutId, int? segundos) async {
+    final idx = _workouts.indexWhere((w) => w.id == workoutId);
+    if (idx < 0) return;
+    _workouts[idx] = _workouts[idx].copyWith(descansoSegundos: segundos);
+    await _save();
+    notifyListeners();
+  }
+
   // Agrega una rutina a un workout (si aún no está)
   Future<void> addRutina(String workoutId, String rutinaId) async {
     final idx = _workouts.indexWhere((w) => w.id == workoutId);
