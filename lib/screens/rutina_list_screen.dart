@@ -404,8 +404,7 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                                   ),
                                   title: Text(r.nombre),
                                   subtitle: Text([
-                                    if (r.duracion > 0)
-                                      '${r.duracion} ${r.esSegundos ? 'seg' : 'min'}',
+                                    if (r.duracion > 0) '${r.duracion} seg',
                                     if (r.repeticiones > 0)
                                       '${r.repeticiones} rep',
                                   ].join(' · ')),

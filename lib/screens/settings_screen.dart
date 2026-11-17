@@ -43,6 +43,53 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  void _editarIntervalo(BuildContext context, ConfigService config) {
+    final controller = TextEditingController(
+      text: '${config.intervaloRepeticiones}',
+    );
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Intervalo de repeticiones'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Segundos entre repeticiones',
+              suffixText: 'seg',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (_) =>
+                _guardarIntervalo(context, config, controller.text),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  _guardarIntervalo(context, config, controller.text),
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _guardarIntervalo(
+    BuildContext context,
+    ConfigService config,
+    String texto,
+  ) {
+    final valor = int.tryParse(texto.trim()) ?? config.intervaloRepeticiones;
+    config.setIntervaloRepeticiones(valor);
+    Navigator.pop(context);
+  }
+
   void _editarLecturaVoz(BuildContext context, ConfigService config) {
     showDialog<void>(
       context: context,
@@ -115,6 +162,19 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarDescanso(context, config),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return ListTile(
+                leading: const Icon(Icons.repeat),
+                title: const Text('Intervalo de repeticiones'),
+                subtitle: Text(
+                  'Cada ${config.intervaloRepeticiones} seg en instrucciones por repeticiones',
+                ),
+                trailing: const Icon(Icons.edit),
+                onTap: () => _editarIntervalo(context, config),
               );
             },
           ),

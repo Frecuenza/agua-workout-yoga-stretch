@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 
+import '../models/instruccion.dart';
 import '../models/rutina.dart';
 import '../models/workout.dart';
+import '../services/beep_service.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../services/config_service.dart';
@@ -23,7 +25,11 @@ class WorkoutPlayerScreen extends StatefulWidget {
 class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   late final List<Rutina> _rutinas;
   late final TtsService _tts;
+  late final BeepService _beeps;
+  late final int _intervaloRepeticiones;
   int _indice = 0;
+  int _instruccionIndice = 0;
+  int _repeticionesHechas = 0;
   bool _auto = true;
   bool _terminado = false;
   Timer? _timer;
@@ -40,6 +46,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   void initState() {
     super.initState();
     _tts = context.read<TtsService>();
+    _beeps = BeepService();
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
         .map((id) => service.getRutina(id))
@@ -49,6 +56,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     final config = context.read<ConfigService>();
     _descansoSegundos =
         widget.workout.descansoSegundos ?? config.descansoGlobalSegundos;
+    _intervaloRepeticiones = config.intervaloRepeticiones;
 
     if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
       // Sin rutinas, o el workout ya tiene su descanso definido: arranca directo.
@@ -67,11 +75,28 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _timer?.cancel();
     _descansoTimer?.cancel();
     _tts.detener();
+    _beeps.dispose();
     super.dispose();
   }
 
+  Rutina? get _rutinaActual =>
+      _indice < _rutinas.length ? _rutinas[_indice] : null;
+
+  bool get _usaInstrucciones => _rutinaActual?.tieneInstrucciones ?? false;
+
+  Instruccion? get _instruccionActual {
+    final r = _rutinaActual;
+    if (r == null ||
+        !r.tieneInstrucciones ||
+        _instruccionIndice >= r.instrucciones.length) {
+      return null;
+    }
+    return r.instrucciones[_instruccionIndice];
+  }
+
   bool get _puedeAuto =>
-      _indice < _rutinas.length && _rutinas[_indice].duracion > 0;
+      _rutinaActual != null &&
+      (_usaInstrucciones || _rutinaActual!.duracion > 0);
 
   void _mostrarDialogoDescanso({required bool inicial}) {
     final controller = TextEditingController(text: '$_descansoSegundos');
@@ -146,12 +171,25 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _iniciarDescanso();
   }
 
-  void _configurarTimer() {
+  void _configurarTimer({bool reiniciar = false}) {
     _timer?.cancel();
+    _timer = null;
     if (!_inicioConfirmado || _enDescanso) return;
-    if (_auto && _puedeAuto) {
-      final r = _rutinas[_indice];
-      _restante = r.esSegundos ? r.duracion : r.duracion * 60;
+    if (reiniciar) {
+      _instruccionIndice = 0;
+      _repeticionesHechas = 0;
+    }
+    final r = _rutinas[_indice];
+    if (r.tieneInstrucciones) {
+      if (_instruccionIndice >= r.instrucciones.length) {
+        _instruccionIndice = r.instrucciones.length - 1;
+      }
+      _configurarInstruccion(r.instrucciones[_instruccionIndice]);
+      return;
+    }
+    _restante = null;
+    if (_auto && r.duracion > 0) {
+      _restante = r.duracion;
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || _restante == null) return;
         if (_restante! <= 1) {
@@ -161,14 +199,94 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
           setState(() => _restante = _restante! - 1);
         }
       });
-    } else {
+    }
+  }
+
+  /// Cuenta regresiva de un paso con tiempo, o avance de repeticiones cada
+  /// cierto intervalo. El último sonido es distinto para marcar el final.
+  void _configurarInstruccion(Instruccion instruccion) {
+    _timer?.cancel();
+    _timer = null;
+    _repeticionesHechas = 0;
+    if (!_auto) {
       _restante = null;
+      return;
+    }
+    setState(() {
+      _restante = instruccion.porTiempo
+          ? instruccion.duracionSegundos
+          : _intervaloRepeticiones;
+    });
+    if (instruccion.porTiempo && instruccion.duracionSegundos <= 3) {
+      _beeps.aviso();
+    }
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _restante == null) return;
+      if (instruccion.porTiempo) {
+        if (_restante! <= 1) {
+          _timer?.cancel();
+          setState(() => _restante = 0);
+          _beeps.fin();
+          _timer = Timer(const Duration(milliseconds: 700), () {
+            if (mounted) _siguienteInstruccion();
+          });
+        } else {
+          final nuevo = _restante! - 1;
+          setState(() => _restante = nuevo);
+          if (nuevo == 3) _beeps.aviso();
+        }
+        return;
+      }
+
+      if (_restante! <= 1) {
+        _beeps.repeticion();
+        final hechas = _repeticionesHechas + 1;
+        if (hechas >= instruccion.repeticiones) {
+          _timer?.cancel();
+          setState(() {
+            _repeticionesHechas = hechas;
+            _restante = 0;
+          });
+          _beeps.fin();
+          _timer = Timer(const Duration(milliseconds: 500), () {
+            if (mounted) _siguienteInstruccion();
+          });
+        } else {
+          setState(() {
+            _repeticionesHechas = hechas;
+            _restante = _intervaloRepeticiones;
+          });
+        }
+      } else {
+        setState(() => _restante = _restante! - 1);
+      }
+    });
+  }
+
+  void _siguienteInstruccion() {
+    _timer?.cancel();
+    _timer = null;
+    final r = _rutinaActual;
+    if (r == null || !r.tieneInstrucciones) {
+      _siguiente();
+      return;
+    }
+    if (_instruccionIndice < r.instrucciones.length - 1) {
+      setState(() => _instruccionIndice++);
+      _configurarInstruccion(r.instrucciones[_instruccionIndice]);
+    } else {
+      _siguiente();
     }
   }
 
   void _siguiente() {
     _timer?.cancel();
     _restante = null;
+    if (_usaInstrucciones &&
+        _instruccionIndice < _rutinaActual!.instrucciones.length - 1) {
+      _siguienteInstruccion();
+      return;
+    }
     if (_indice < _rutinas.length - 1) {
       if (_descansoSegundos > 0) {
         _iniciarDescanso();
@@ -217,7 +335,11 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       _enDescanso = false;
       _preparando = false;
       _descansoRestante = null;
-      if (!eraPreparacion) _indice++;
+      if (!eraPreparacion) {
+        _indice++;
+        _instruccionIndice = 0;
+        _repeticionesHechas = 0;
+      }
     });
     _configurarTimer();
   }
@@ -231,12 +353,22 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       setState(() {
         _enDescanso = false;
         _descansoRestante = null;
+        _instruccionIndice = 0;
+        _repeticionesHechas = 0;
       });
       _configurarTimer();
       return;
     }
+    if (_usaInstrucciones && _instruccionIndice > 0) {
+      _timer?.cancel();
+      setState(() => _instruccionIndice--);
+      _configurarInstruccion(_rutinaActual!.instrucciones[_instruccionIndice]);
+      return;
+    }
     if (_indice > 0) {
       _indice--;
+      _instruccionIndice = 0;
+      _repeticionesHechas = 0;
       _configurarTimer();
       setState(() {});
     }
@@ -329,6 +461,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                       OutlinedButton.icon(
                         onPressed: () {
                           _indice = 0;
+                          _instruccionIndice = 0;
+                          _repeticionesHechas = 0;
                           _terminado = false;
                           _enDescanso = false;
                           _preparando = false;
@@ -530,6 +664,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     }
 
     final r = _rutinas[_indice];
+    final instruccion = _instruccionActual;
     final imagen = r.fotoPath != null && r.fotoPath!.isNotEmpty;
 
     return Scaffold(
@@ -623,6 +758,26 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                         ),
                       ),
                     ),
+                  if (_instruccionActual?.porTiempo == true &&
+                      _restante != null &&
+                      _restante! <= 3)
+                    Positioned.fill(
+                      child: Container(
+                        color: Colors.black54,
+                        alignment: Alignment.center,
+                        child: Text(
+                          '$_restante',
+                          style: TextStyle(
+                            color: _restante == 0
+                                ? Colors.redAccent
+                                : Colors.white,
+                            fontSize: 140,
+                            fontWeight: FontWeight.bold,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -649,60 +804,101 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        if (r.duracion > 0)
+                    if (instruccion != null) ...[
+                      Wrap(
+                        spacing: 8,
+                        children: [
                           Chip(
                             label: Text(
-                              '${r.duracion} ${r.esSegundos ? 'seg' : 'min'}',
+                              'Paso ${_instruccionIndice + 1} de '
+                              '${r.instrucciones.length}',
                             ),
                             backgroundColor: const Color(0xFF6B8E5A),
                             labelStyle: const TextStyle(color: Colors.white),
                           ),
-                        if (r.repeticiones > 0)
-                          Chip(
-                            label: Text('${r.repeticiones} rep'),
-                            backgroundColor: const Color(0xFF8B7355),
-                            labelStyle: const TextStyle(color: Colors.white),
-                          ),
-                      ],
-                    ),
-                    if (r.description != null &&
-                        r.description!.trim().isNotEmpty) ...[
+                          if (instruccion.porTiempo)
+                            Chip(
+                              label: Text(
+                                '${instruccion.duracionSegundos} seg',
+                              ),
+                              backgroundColor: const Color(0xFF8B7355),
+                              labelStyle: const TextStyle(color: Colors.white),
+                            )
+                          else
+                            Chip(
+                              label: Text(
+                                'Repetición $_repeticionesHechas de '
+                                '${instruccion.repeticiones}',
+                              ),
+                              backgroundColor: const Color(0xFF8B7355),
+                              labelStyle: const TextStyle(color: Colors.white),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 12),
-                      MarkdownBody(
-                        data: r.description!,
-                        styleSheet: MarkdownStyleSheet(
-                          p: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 15,
-                          ),
-                          h1: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                          ),
-                          h2: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                          ),
-                          h3: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                          ),
-                          strong: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          listBullet: const TextStyle(color: Colors.white70),
-                          a: const TextStyle(color: Color(0xFFA8D08D)),
+                      Text(
+                        instruccion.texto,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
+                    ] else ...[
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          if (r.duracion > 0)
+                            Chip(
+                              label: Text('${r.duracion} seg'),
+                              backgroundColor: const Color(0xFF6B8E5A),
+                              labelStyle: const TextStyle(color: Colors.white),
+                            ),
+                          if (r.repeticiones > 0)
+                            Chip(
+                              label: Text('${r.repeticiones} rep'),
+                              backgroundColor: const Color(0xFF8B7355),
+                              labelStyle: const TextStyle(color: Colors.white),
+                            ),
+                        ],
+                      ),
+                      if (r.description != null &&
+                          r.description!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        MarkdownBody(
+                          data: r.description!,
+                          styleSheet: MarkdownStyleSheet(
+                            p: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 15,
+                            ),
+                            h1: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                            ),
+                            h2: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                            ),
+                            h3: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                            ),
+                            strong: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            listBullet: const TextStyle(color: Colors.white70),
+                            a: const TextStyle(color: Color(0xFFA8D08D)),
+                          ),
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        if (_indice > 0)
+                        if (_indice > 0 ||
+                            (instruccion != null && _instruccionIndice > 0))
                           IconButton(
                             icon: const Icon(
                               Icons.skip_previous,
@@ -716,7 +912,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                             onPressed: _siguiente,
                             icon: const Icon(Icons.skip_next),
                             label: Text(
-                              _indice == _rutinas.length - 1
+                              _indice == _rutinas.length - 1 &&
+                                      (instruccion == null ||
+                                          _instruccionIndice ==
+                                              r.instrucciones.length - 1)
                                   ? 'Finalizar'
                                   : 'Siguiente',
                             ),

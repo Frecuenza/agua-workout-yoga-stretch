@@ -94,7 +94,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
   }
 
   String _subtitulo(Rutina r) => [
-    if (r.duracion > 0) '${r.duracion} ${r.esSegundos ? 'seg' : 'min'}',
+    if (r.duracion > 0) '${r.duracion} seg',
     if (r.repeticiones > 0) '${r.repeticiones} rep',
   ].join(' · ');
 

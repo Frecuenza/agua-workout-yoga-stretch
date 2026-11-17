@@ -16,14 +16,18 @@ extension ModoLecturaVozExtension on ModoLecturaVoz {
 /// Configuración global de la app (descanso y lectura en voz alta).
 class ConfigService with ChangeNotifier {
   static const String _keyDescanso = 'descanso_global_segundos';
+  static const String _keyIntervalo = 'intervalo_repeticiones_segundos';
   static const String _keyLecturaVoz = 'lectura_voz';
   static const String _keyLeerDescripcion = 'leer_descripcion_voz';
   static const int valorPorDefecto = 30;
+  static const int intervaloPorDefecto = 3;
 
   int _descansoGlobalSegundos = valorPorDefecto;
+  int _intervaloRepeticiones = intervaloPorDefecto;
   ModoLecturaVoz _modoLecturaVoz = ModoLecturaVoz.titulo;
 
   int get descansoGlobalSegundos => _descansoGlobalSegundos;
+  int get intervaloRepeticiones => _intervaloRepeticiones;
   ModoLecturaVoz get modoLecturaVoz => _modoLecturaVoz;
 
   /// Se expone para poder cargar la preferencia antes de iniciar la app.
@@ -36,6 +40,7 @@ class ConfigService with ChangeNotifier {
   Future<void> _cargar() async {
     final prefs = await SharedPreferences.getInstance();
     _descansoGlobalSegundos = prefs.getInt(_keyDescanso) ?? valorPorDefecto;
+    _intervaloRepeticiones = prefs.getInt(_keyIntervalo) ?? intervaloPorDefecto;
     final guardado = prefs.getString(_keyLecturaVoz);
     if (guardado != null) {
       _modoLecturaVoz = ModoLecturaVoz.values.firstWhere(
@@ -56,6 +61,14 @@ class ConfigService with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyLecturaVoz, value.name);
+  }
+
+  Future<void> setIntervaloRepeticiones(int value) async {
+    final segundos = value < 1 ? 1 : value;
+    _intervaloRepeticiones = segundos;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyIntervalo, segundos);
   }
 
   Future<void> setDescansoGlobalSegundos(int value) async {

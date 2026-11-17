@@ -4,8 +4,9 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
 
 ## Características
 
-- **Rutinas** (CRUD completo): nombre, duración (con selector rápido MIN/SEG), repeticiones, URL de foto y descripción en **Markdown**.
+- **Rutinas** (CRUD completo): nombre, duración (**siempre en segundos**), repeticiones, URL de foto y descripción en **Markdown**.
   - Al guardar, es obligatorio ingresar **duración o repeticiones** (al menos una).
+  - **Instrucciones numeradas**: se pueden agregar pasos con texto y **duración en segundos O repeticiones** (nunca ambas en el mismo paso). Se pueden subir, bajar y eliminar. Si la rutina tiene instrucciones, sus duraciones/repeticiones se **suman** y reemplazan a las del formulario.
   - La descripción se muestra formateada por defecto; al tocar "Editar" se ve el código Markdown y el botón ojo 👁️ permite previsualizar.
 - **Workouts** (CRUD completo): nombre, descripción Markdown y selección múltiple de rutinas.
   - Una rutina puede pertenecer a **varios workouts**.
@@ -17,10 +18,12 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
 - **Búsqueda y filtros** en la lista de rutinas:
   - Buscador en vivo (sin presionar Enter) por nombre de rutina o de workout.
   - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
-- **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** con cuenta regresiva (solo para rutinas con duración; las de repeticiones requieren avance manual) y pantalla final de "Workout completado".
+- **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** con cuenta regresiva y pantalla final de "Workout completado".
+  - Con **instrucciones**, se muestra solo el **título y el paso actual** (sin descripción). Los pasos avanzan uno por uno: si el paso es de tiempo, cuenta regresivamente; al llegar a **3 segundos** aparece un contador grande y suena un aviso, y en **0** suena un pitido distinto. Si el paso es por repeticiones, suena y suma una repetición cada **3 segundos** (configurable en "Config.") y al completarlas suena el pitido final. Las instrucciones **no** aparecen en preparación ni en descansos.
 - **Descanso entre rutinas**: se configura globalmente en "Config." (por defecto 30 segundos). La **primera vez** que se da ▶ aparece un diálogo para ajustarlo; las siguientes veces el workout arranca directo con el valor guardado. Durante la reproducción se puede cambiar con **Modificar**. El valor elegido se guarda **por workout**. Al arrancar se muestra primero una pantalla de **Preparación** con la imagen, el nombre y la descripción del primer ejercicio. Entre rutinas se muestra la misma pantalla de descanso con la **imagen, el nombre y la descripción Markdown de la siguiente rutina**, cuenta regresiva y opción de saltarlo.
 - **Importación masiva por CSV**: desde "Config." → "Importar rutinas (CSV)". Importa **solo rutinas** y las vincula a workouts por nombre (si el workout no existe, se crea). Detecta duplicados por nombre y permite **omitir** o **actualizar** las rutinas existentes. Ver [formato](#importación-csv).
 - **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. En "Config." → "Lectura en voz alta" se elige qué se lee: **ninguno**, **solo título**, **solo descripción** o **título y descripción** (los marcadores Markdown se ignoran). Durante el ejercicio no se lee nada; la voz se detiene automáticamente al pasar a la rutina.
+- **Intervalo de repeticiones**: configurable en "Config." (3 segundos por defecto, mínimo 1).
 - **Modo noche**: se activa desde la pestaña "Config." y se guarda la preferencia.
 - **Persistencia local** con `shared_preferences` (JSON). No requiere backend.
 - Imagen con **frame 1:1** (400×400) centrado en el formulario.
@@ -35,7 +38,7 @@ Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave
 Sentadillas,0,,20,,3 series,Rutina de piernas|Yoga matutino
 ```
 
-- `unidad`: `min` o `seg` (también `s`, `segundos`, `segundos`; por defecto `min`).
+- `unidad` (columna opcional, solo por compatibilidad): si es `min`/`minutos` se convierte a segundos; `seg`/`segundos` se deja igual. La app guarda siempre segundos.
 - Varios workouts para una misma rutina: separarlos con `|` o `;` dentro de la celda.
 - Los campos que contengan comas o saltos de línea (por ejemplo Markdown) deben ir entre comillas dobles; para una comilla literal, duplicarla (`""`).
 - Cada fila debe tener **duración o repeticiones**; si no, se informa el error con el número de fila y se ignora.
@@ -112,13 +115,15 @@ Luego abrí **http://localhost:8080** en el navegador.
 lib/
 ├── main.dart                          # Entry point + MultiProvider (Rutina, Workout, Theme, Config)
 ├── models/
+│   ├── instruccion.dart               # Modelo de paso numerado (tiempo o repeticiones)
 │   ├── rutina.dart                    # Modelo Rutina + toJson/fromJson
 │   └── workout.dart                   # Modelo Workout + copyWith + toJson/fromJson
 ├── services/
 │   ├── rutina_service.dart            # CRUD de rutinas en SharedPreferences
 │   ├── workout_service.dart           # CRUD de workouts + gestión de pertenencias
 │   ├── theme_service.dart             # Preferencia de modo noche
-│   ├── config_service.dart            # Descanso global y lectura en voz alta
+│   ├── config_service.dart            # Descanso, intervalo de reps y lectura en voz alta
+│   ├── beep_service.dart              # Pitidos generados en código (WAV)
 │   ├── csv_import_service.dart        # Parser CSV + importación y vinculación
 │   └── tts_service.dart               # Síntesis de voz del sistema
 ├── utils/
@@ -143,9 +148,9 @@ lib/
 | --- | --- | --- |
 | `id` | `String` | Identificador único (timestamp) |
 | `nombre` | `String` | Nombre de la rutina (requerido) |
-| `duracion` | `int` | Valor numérico tal cual se ingresó |
-| `esSegundos` | `bool` | `false` = minutos, `true` = segundos |
-| `repeticiones` | `int` | Cantidad de repeticiones (0 si no se usa) |
+| `duracion` | `int` | Duración total en **segundos** (suma de instrucciones si las hay) |
+| `repeticiones` | `int` | Cantidad total de repeticiones (0 si no se usa) |
+| `instrucciones` | `List<Instruccion>` | Pasos numerados con `texto`, `duracionSegundos` **o** `repeticiones` |
 | `fotoPath` | `String?` | URL de la imagen |
 | `description` | `String?` | Texto en Markdown |
 | `fechaCreacion` | `DateTime` | Fecha de creación |
@@ -171,6 +176,7 @@ Los datos se guardan localmente como JSON en `shared_preferences`:
 | `workout_workouts` | Lista de workouts |
 | `modo_noche` | Preferencia de tema oscuro (`bool`) |
 | `descanso_global_segundos` | Descanso por defecto entre rutinas (`int`, 30 por defecto) |
+| `intervalo_repeticiones_segundos` | Segundos entre repeticiones en instrucciones (`int`, 3 por defecto) |
 | `lectura_voz` | Qué se lee: `ninguno`, `titulo`, `descripcion` o `ambos` (`titulo` por defecto; migra el antiguo `leer_descripcion_voz`) |
 
 El descanso de cada workout se guarda dentro del JSON de `workout_workouts`, en el campo `descansoSegundos`.
@@ -186,6 +192,8 @@ Flutter Web (CanvasKit) descarga las imágenes con el navegador, que bloquea las
 - `provider` — manejo de estado (`ChangeNotifier` + `Consumer`).
 - `shared_preferences` — persistencia local.
 - `flutter_markdown` — renderizado de Markdown.
+- `flutter_tts` — lectura en voz alta del sistema.
+- `audioplayers` — pitidos de aviso y fin generados como WAV en código.
 - `file_picker` — selección de archivos CSV en Web y Android.
 - `image_picker` / `path_provider` — soporte para imágenes (la UI actual usa URL).
 

@@ -7,7 +7,8 @@ import 'package:yoga_app/services/workout_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const csv = 'nombre,duracion,unidad,repeticiones,foto,descripcion,workout\n'
+  const csv =
+      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout\n'
       'Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino\n'
       'Sentadillas,0,,20,,3 series,Rutina de piernas|Yoga matutino\n';
 
@@ -43,15 +44,13 @@ void main() {
     final service = CsvImportService(rutinas, workouts);
 
     await service.importar(csv, actualizarExistentes: false);
-    final omitido =
-        await service.importar(csv, actualizarExistentes: false);
+    final omitido = await service.importar(csv, actualizarExistentes: false);
     expect(omitido.creadas, 0);
     expect(omitido.omitidas, 2);
     expect(omitido.vinculaciones, 0);
     expect(rutinas.rutinas.length, 2);
 
-    final actualizado =
-        await service.importar(csv, actualizarExistentes: true);
+    final actualizado = await service.importar(csv, actualizarExistentes: true);
     expect(actualizado.creadas, 0);
     expect(actualizado.actualizadas, 2);
     expect(rutinas.rutinas.length, 2);
@@ -68,8 +67,7 @@ void main() {
       actualizarExistentes: false,
     );
     expect(result.creadas, 1);
-    expect(rutinas.rutinas.single.duracion, 5);
-    expect(rutinas.rutinas.single.esSegundos, isFalse);
+    expect(rutinas.rutinas.single.duracion, 300);
     expect(workouts.workouts.single.nombre, 'Rutina inicial');
   });
 
