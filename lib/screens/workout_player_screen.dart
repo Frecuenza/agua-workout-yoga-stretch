@@ -384,7 +384,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxWidth: size.width - 48,
-                        maxHeight: size.height * 0.45,
+                        maxHeight: size.height * 0.38,
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
@@ -422,6 +422,42 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                   ),
                   textAlign: TextAlign.center,
                 ),
+                if (siguiente.description != null &&
+                    siguiente.description!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 110),
+                    child: SingleChildScrollView(
+                      child: MarkdownBody(
+                        data: siguiente.description!,
+                        styleSheet: MarkdownStyleSheet(
+                          p: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 14,
+                          ),
+                          h1: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                          ),
+                          h2: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                          ),
+                          h3: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                          strong: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          listBullet: const TextStyle(color: Colors.white70),
+                          a: const TextStyle(color: Color(0xFFA8D08D)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: _avanzar,
