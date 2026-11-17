@@ -29,6 +29,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
   late int _descansoSegundos;
   bool _enDescanso = false;
+  bool _preparando = false;
   int? _descansoRestante;
   Timer? _descansoTimer;
   bool _inicioConfirmado = false;
@@ -49,7 +50,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
       // Sin rutinas, o el workout ya tiene su descanso definido: arranca directo.
       _inicioConfirmado = true;
-      _configurarTimer();
+      _iniciarPreparacion();
     } else {
       // Primera vez que se juega este workout: se pregunta el descanso una sola vez.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,7 +130,16 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     });
     context.read<WorkoutService>().setDescanso(widget.workout.id, segundos);
     Navigator.pop(context);
-    if (inicial) _configurarTimer();
+    if (inicial) _iniciarPreparacion();
+  }
+
+  void _iniciarPreparacion() {
+    if (_rutinas.isEmpty || _descansoSegundos <= 0) {
+      _configurarTimer();
+      return;
+    }
+    setState(() => _preparando = true);
+    _iniciarDescanso();
   }
 
   void _configurarTimer() {
@@ -183,18 +193,21 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   }
 
   void _avanzar() {
+    final eraPreparacion = _preparando;
     _descansoTimer?.cancel();
     _descansoTimer = null;
     setState(() {
       _enDescanso = false;
+      _preparando = false;
       _descansoRestante = null;
-      _indice++;
+      if (!eraPreparacion) _indice++;
     });
     _configurarTimer();
   }
 
   void _anterior() {
     if (_enDescanso) {
+      if (_preparando) return;
       _descansoTimer?.cancel();
       _descansoTimer = null;
       setState(() {
@@ -300,8 +313,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                           _indice = 0;
                           _terminado = false;
                           _enDescanso = false;
+                          _preparando = false;
                           _descansoRestante = null;
-                          _configurarTimer();
+                          _iniciarPreparacion();
                           setState(() {});
                         },
                         icon: const Icon(Icons.replay),
@@ -339,7 +353,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     }
 
     if (_enDescanso) {
-      final siguiente = _rutinas[_indice + 1];
+      final siguiente = _preparando ? _rutinas[0] : _rutinas[_indice + 1];
       final tieneImagen =
           siguiente.fotoPath != null && siguiente.fotoPath!.isNotEmpty;
       final size = MediaQuery.of(context).size;
@@ -359,9 +373,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                       color: Color(0xFF6B8E5A),
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      'Descanso',
-                      style: TextStyle(
+                    Text(
+                      _preparando ? 'Preparación' : 'Descanso',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -408,9 +422,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                     ),
                   ),
                 ),
-                const Text(
-                  'SIGUIENTE',
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                Text(
+                  _preparando ? 'PRIMER EJERCICIO' : 'SIGUIENTE',
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -462,7 +476,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                 FilledButton.icon(
                   onPressed: _avanzar,
                   icon: const Icon(Icons.skip_next),
-                  label: const Text('Saltar descanso'),
+                  label: Text(_preparando ? 'Empezar' : 'Saltar descanso'),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF6B8E5A),
                     padding: const EdgeInsets.symmetric(
@@ -472,12 +486,24 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: _anterior,
-                  icon: const Icon(Icons.arrow_back),
-                  label: const Text('Volver a la rutina anterior'),
-                  style: TextButton.styleFrom(foregroundColor: Colors.white70),
-                ),
+                if (_preparando)
+                  TextButton.icon(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                    label: const Text('Salir'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                    ),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: _anterior,
+                    icon: const Icon(Icons.arrow_back),
+                    label: const Text('Volver a la rutina anterior'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                    ),
+                  ),
               ],
             ),
           ),
