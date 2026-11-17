@@ -35,6 +35,24 @@ void main() {
     expect(recargado.leerInstrucciones, isTrue);
   });
 
+  test('la velocidad de la voz persiste y se limita al rango', () async {
+    SharedPreferences.setMockInitialValues({});
+    final config = ConfigService();
+    await config.ready;
+
+    expect(config.velocidadVoz, 0.9);
+    await config.setVelocidadVoz(1.2);
+
+    final recargado = ConfigService();
+    await recargado.ready;
+    expect(recargado.velocidadVoz, 1.2);
+
+    await config.setVelocidadVoz(0.1);
+    expect(config.velocidadVoz, 0.5);
+    await config.setVelocidadVoz(4);
+    expect(config.velocidadVoz, 1.5);
+  });
+
   test('los ajustes tienen un mínimo de un segundo', () async {
     SharedPreferences.setMockInitialValues({});
     final config = ConfigService();

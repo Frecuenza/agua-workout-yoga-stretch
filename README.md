@@ -25,7 +25,7 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
   - En los pasos o rutinas por **repeticiones**, suena y suma una repetición cada **M segundos** (configurable, 3 por defecto); al completarlas suena el pitido final.
 - **Descanso entre rutinas**: se configura globalmente en "Config." (por defecto 30 segundos). La **primera vez** que se da ▶ aparece un diálogo para ajustarlo; las siguientes veces el workout arranca directo con el valor guardado. Durante la reproducción se puede cambiar con **Modificar**. El valor elegido se guarda **por workout**. Al arrancar se muestra primero una pantalla de **Preparación** con la imagen, el nombre y la descripción del primer ejercicio. Entre rutinas se muestra la misma pantalla de descanso con la **imagen, el nombre y la descripción Markdown de la siguiente rutina**, cuenta regresiva y opción de saltarlo.
 - **Importación masiva por CSV**: desde "Config." → "Importar rutinas (CSV)". Importa **solo rutinas** y las vincula a workouts por nombre (si el workout no existe, se crea). Detecta duplicados por nombre y permite **omitir** o **actualizar** las rutinas existentes. Ver [formato](#importación-csv).
-- **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. En "Config." → "Lectura en voz alta" se elige qué se lee: **ninguno**, **solo título**, **solo descripción** o **título y descripción** (los marcadores Markdown se ignoran). Si activás **"Leer instrucciones"** en Config., al iniciar cada paso se lee su **texto y duración/repeticiones** (por ejemplo: "Inhala, 10 segundos") y el **conteo recién arranca cuando termina la lectura** (se muestra "Escuchando…"). Es un ajuste independiente y usa el mismo idioma del dispositivo; sin él, durante el ejercicio no se lee nada.
+- **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. En "Config." → "Lectura en voz alta" se elige qué se lee: **ninguno**, **solo título**, **solo descripción** o **título y descripción** (los marcadores Markdown se ignoran). Si activás **"Leer instrucciones"** en Config., al iniciar cada paso se lee su **texto y duración/repeticiones** (por ejemplo: "Inhala, 10 segundos") y el **conteo recién arranca cuando termina la lectura** (se muestra "Escuchando…"). Es un ajuste independiente y usa el mismo idioma del dispositivo; sin él, durante el ejercicio no se lee nada. En "Config." → "Velocidad de la voz" se regula la velocidad (0.5× a 1.5×, **0.9× por defecto** para compensar que la voz del sistema suele sonar rápida; 1.0× es la velocidad normal). El cambio se aplica de inmediato a todas las lecturas y se guarda entre sesiones.
 - **Ajustes de ejecución** en "Config." (mínimo 1 segundo, 3 por defecto ambos):
   - **Intervalo de repeticiones**: segundos entre repeticiones; aplica a instrucciones por repeticiones y a rutinas configuradas por repeticiones.
   - **Segundos de conteo**: cuántos segundos antes del final aparece el contador grande y suena el aviso; aplica a instrucciones de tiempo, rutinas con duración y también a la **Preparación** y a los **Descansos** (en 0 suena el pitido final).
@@ -144,7 +144,7 @@ lib/
 │   ├── rutina_service.dart            # CRUD de rutinas en SharedPreferences
 │   ├── workout_service.dart           # CRUD de workouts + gestión de pertenencias
 │   ├── theme_service.dart             # Preferencia de modo noche
-│   ├── config_service.dart            # Descanso, intervalo de reps, conteo y lectura en voz alta
+│   ├── config_service.dart            # Descanso, intervalo, conteo, lectura y velocidad de voz
 │   ├── beep_service.dart              # Pitidos generados en código (WAV)
 │   ├── csv_import_service.dart        # Parser CSV + importación y vinculación
 │   └── tts_service.dart               # Síntesis de voz del sistema
@@ -204,6 +204,7 @@ Los datos se guardan localmente como JSON en `shared_preferences`:
 | `segundos_conteo_aviso` | Segundos antes del final para el aviso y el contador grande; aplica a instrucciones, rutinas con duración, preparación y descansos (`int`, 3 por defecto) |
 | `leer_instrucciones` | Lee el texto y la duración/repeticiones de cada paso (`bool`, `false` por defecto) |
 | `lectura_voz` | Qué se lee: `ninguno`, `titulo`, `descripcion` o `ambos` (`titulo` por defecto; migra el antiguo `leer_descripcion_voz`) |
+| `velocidad_voz` | Velocidad de la síntesis de voz (`double`, 0.9 por defecto, rango 0.5–1.5; 1.0 es normal) |
 
 El descanso de cada workout se guarda dentro del JSON de `workout_workouts`, en el campo `descansoSegundos`.
 
