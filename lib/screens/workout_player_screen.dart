@@ -32,6 +32,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   int _indice = 0;
   int _instruccionIndice = 0;
   int _repeticionesHechas = 0;
+  int _instruccionToken = 0;
+  bool _esperandoVoz = false;
   bool _auto = true;
   bool _terminado = false;
   Timer? _timer;
@@ -76,6 +78,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
   @override
   void dispose() {
+    _instruccionToken++;
     _timer?.cancel();
     _descansoTimer?.cancel();
     _tts.detener();
@@ -270,30 +273,54 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     });
   }
 
-  /// Lee el paso actual con su duración o cantidad de repeticiones.
-  void _leerInstruccion(Instruccion instruccion) {
-    if (!_leerInstrucciones) return;
+  /// Texto leído para el paso actual: instrucción + duración/repeticiones.
+  String _textoInstruccion(Instruccion instruccion) {
     final detalle = instruccion.porTiempo
         ? '${instruccion.duracionSegundos} '
               '${instruccion.duracionSegundos == 1 ? 'segundo' : 'segundos'}'
         : '${instruccion.repeticiones} '
               '${instruccion.repeticiones == 1 ? 'repetición' : 'repeticiones'}';
-    unawaited(_tts.hablarInstruccion('${instruccion.texto}, $detalle'));
+    return '${instruccion.texto}, $detalle';
   }
 
+  /// Prepara un paso. Si la lectura está activa, el conteo no arranca hasta
+  /// que la voz terminó (o hasta que el motor de voz dio por finalizado).
   void _configurarInstruccion(Instruccion instruccion) {
-    _leerInstruccion(instruccion);
-    if (instruccion.porTiempo) {
-      _configurarTiempo(
-        instruccion.duracionSegundos,
-        onFin: _siguienteInstruccion,
-      );
-    } else {
-      _configurarRepeticiones(
-        instruccion.repeticiones,
-        onFin: _siguienteInstruccion,
-      );
+    final token = ++_instruccionToken;
+    _timer?.cancel();
+    _timer = null;
+    _repeticionesHechas = 0;
+
+    void iniciarConteo() {
+      // Si el usuario avanzó mientras hablaba, este paso ya no es el actual.
+      if (!mounted || token != _instruccionToken) return;
+      setState(() => _esperandoVoz = false);
+      if (instruccion.porTiempo) {
+        _configurarTiempo(
+          instruccion.duracionSegundos,
+          onFin: _siguienteInstruccion,
+        );
+      } else {
+        _configurarRepeticiones(
+          instruccion.repeticiones,
+          onFin: _siguienteInstruccion,
+        );
+      }
     }
+
+    if (!_leerInstrucciones) {
+      iniciarConteo();
+      return;
+    }
+    setState(() {
+      _esperandoVoz = true;
+      _restante = null;
+    });
+    unawaited(
+      _tts
+          .hablarInstruccion(_textoInstruccion(instruccion))
+          .then((_) => iniciarConteo()),
+    );
   }
 
   void _siguienteInstruccion() {
@@ -313,6 +340,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   }
 
   void _siguiente() {
+    _instruccionToken++;
+    _esperandoVoz = false;
     _timer?.cancel();
     _restante = null;
     if (_usaInstrucciones &&
@@ -852,6 +881,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                             backgroundColor: const Color(0xFF6B8E5A),
                             labelStyle: const TextStyle(color: Colors.white),
                           ),
+                          if (_esperandoVoz)
+                            const Chip(
+                              label: Text('Escuchando…'),
+                              backgroundColor: Color(0xFF8B7355),
+                              labelStyle: TextStyle(color: Colors.white),
+                            ),
                           if (instruccion.porTiempo)
                             Chip(
                               label: Text(

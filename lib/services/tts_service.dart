@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter_tts/flutter_tts.dart';
@@ -84,16 +85,32 @@ class TtsService {
     }
   }
 
-  /// Lee el paso actual durante el ejercicio (texto + duración/repeticiones).
-  /// Es independiente de [hablar], usada en preparación y descansos.
+  /// Lee el paso actual durante el ejercicio (texto + duración/repeticiones)
+  /// y termina recién cuando la voz finalizó, para que el reproductor pueda
+  /// esperar antes de arrancar el conteo. Es independiente de [hablar],
+  /// usada en preparación y descansos.
   Future<void> hablarInstruccion(String texto) async {
+    final mensaje = texto.trim();
+    if (mensaje.isEmpty) return;
     await initialize();
-    if (texto.trim().isEmpty) return;
     try {
       await detener();
       // En Web las voces pueden cargarse tarde: se reaplica el idioma.
       await _aplicarIdiomaDelDispositivo();
-      await _tts.speak(texto.trim());
+      await _tts.awaitSpeakCompletion(true);
+      final habla = _tts.speak(mensaje).then((_) {}).catchError((dynamic _) {});
+
+      // Si el motor no avisa (o la voz se cancela), no bloquear el ejercicio.
+      final palabras = mensaje.split(RegExp(r'\s+')).length;
+      final limite = Completer<void>();
+      final timer = Timer(Duration(seconds: 5 + palabras * 2), () {
+        if (!limite.isCompleted) limite.complete();
+      });
+      try {
+        await Future.any<void>([habla, limite.future]);
+      } finally {
+        timer.cancel();
+      }
     } catch (_) {
       // Nunca interrumpir el workout por un error del motor de voz.
     }
