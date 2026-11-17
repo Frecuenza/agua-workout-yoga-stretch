@@ -236,31 +236,57 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                     ? const Center(child: Text('No hay rutinas. ¡Crea una!'))
                     : filtradas.isEmpty
                         ? const Center(child: Text('No se encontraron rutinas.'))
-                        : ListView.builder(
+                        : ReorderableListView.builder(
                             padding: const EdgeInsets.all(16),
                             itemCount: filtradas.length,
+                            buildDefaultDragHandles: false,
+                            onReorder: (oldIndex, newIndex) {
+                              if (newIndex > oldIndex) newIndex -= 1;
+                              final nuevoOrden =
+                                  filtradas.map((r) => r.id).toList();
+                              final id = nuevoOrden.removeAt(oldIndex);
+                              nuevoOrden.insert(newIndex, id);
+                              service.reorderRutinas(nuevoOrden);
+                            },
                             itemBuilder: (context, index) {
                               final r = filtradas[index];
                               return Card(
+                                key: ValueKey(r.id),
                                 margin: const EdgeInsets.only(bottom: 16),
                                 child: ListTile(
-                                  leading: r.fotoPath != null &&
-                                          r.fotoPath!.isNotEmpty
-                                      ? ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: Image.network(
-                                            r.fotoPath!,
-                                            width: 56,
-                                            height: 56,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (context, error,
-                                                    stackTrace) =>
-                                                const Icon(Icons.broken_image,
-                                                    color: Color(0xFF8B7355)),
-                                          ),
-                                        )
-                                      : const Icon(Icons.fitness_center,
-                                          color: Color(0xFF8B7355)),
+                                  leading: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ReorderableDragStartListener(
+                                        index: index,
+                                        child: const Padding(
+                                          padding: EdgeInsets.only(right: 8),
+                                          child: Icon(Icons.drag_indicator,
+                                              color: Color(0xFF8B7355)),
+                                        ),
+                                      ),
+                                      r.fotoPath != null &&
+                                              r.fotoPath!.isNotEmpty
+                                          ? ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              child: Image.network(
+                                                r.fotoPath!,
+                                                width: 48,
+                                                height: 48,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (context, error,
+                                                        stackTrace) =>
+                                                    const Icon(
+                                                  Icons.broken_image,
+                                                  color: Color(0xFF8B7355),
+                                                ),
+                                              ),
+                                            )
+                                          : const Icon(Icons.fitness_center,
+                                              color: Color(0xFF8B7355)),
+                                    ],
+                                  ),
                                   title: Text(r.nombre),
                                   subtitle: Text([
                                     if (r.duracion > 0)

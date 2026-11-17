@@ -11,6 +11,7 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
   - Una rutina puede pertenecer a **varios workouts**.
   - Se pueden agregar rutinas a workouts desde la lista (botón ➕) o desde el formulario de la rutina.
   - Al eliminar una rutina, también se quita de todos los workouts.
+- **Orden personalizado**: las rutinas nuevas se insertan al principio de la lista y se pueden reordenar arrastrando el ícono ⋮≡ (a la izquierda de cada fila). El orden se guarda localmente y se respeta incluso con búsqueda/filtro activo.
 - **Búsqueda y filtros** en la lista de rutinas:
   - Buscador en vivo (sin presionar Enter) por nombre de rutina o de workout.
   - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
