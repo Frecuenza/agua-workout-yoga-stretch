@@ -16,6 +16,8 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
 - **Búsqueda y filtros** en la lista de rutinas:
   - Buscador en vivo (sin presionar Enter) por nombre de rutina o de workout.
   - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
+- **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** con cuenta regresiva (solo para rutinas con duración; las de repeticiones requieren avance manual) y pantalla final de "Workout completado".
+- **Modo noche**: se activa desde la pestaña "Config." y se guarda la preferencia.
 - **Persistencia local** con `shared_preferences` (JSON). No requiere backend.
 - Imagen con **frame 1:1** (400×400) centrado en el formulario.
 
@@ -87,19 +89,24 @@ Luego abrí **http://localhost:8080** en el navegador.
 
 ```
 lib/
-├── main.dart                          # Entry point + MultiProvider (RutinaService, WorkoutService)
+├── main.dart                          # Entry point + MultiProvider (Rutina, Workout, Theme)
 ├── models/
 │   ├── rutina.dart                    # Modelo Rutina + toJson/fromJson
 │   └── workout.dart                   # Modelo Workout + copyWith + toJson/fromJson
 ├── services/
 │   ├── rutina_service.dart            # CRUD de rutinas en SharedPreferences
-│   └── workout_service.dart           # CRUD de workouts + gestión de pertenencias
+│   ├── workout_service.dart           # CRUD de workouts + gestión de pertenencias
+│   └── theme_service.dart             # Preferencia de modo noche
+├── utils/
+│   └── image_url.dart                 # Proxy CORS automático para imágenes en Web
 └── screens/
-    ├── home_screen.dart               # Navegación inferior (Rutinas / Workouts)
+    ├── home_screen.dart               # Navegación inferior (Workouts / Rutinas / Config.)
     ├── rutina_list_screen.dart        # Lista, búsqueda y filtro múltiple
     ├── rutina_form_screen.dart        # Alta/edición de rutina
     ├── workout_list_screen.dart       # Lista de workouts
-    └── workout_form_screen.dart       # Alta/edición de workout
+    ├── workout_form_screen.dart       # Alta/edición de workout
+    ├── workout_player_screen.dart     # Reproductor a pantalla completa del workout
+    └── settings_screen.dart           # Configuración (modo noche, extensible)
 ```
 
 ## Modelo de datos
@@ -135,8 +142,13 @@ Los datos se guardan localmente como JSON en `shared_preferences`:
 | --- | --- |
 | `workout_rutinas` | Lista de rutinas |
 | `workout_workouts` | Lista de workouts |
+| `modo_noche` | Preferencia de tema oscuro (`bool`) |
 
 Al ser almacenamiento local del dispositivo/navegador, **no hay sincronización entre plataformas**. Borrar los datos de la app reinicia el contenido.
+
+### Imágenes y CORS en Web
+
+Flutter Web (CanvasKit) descarga las imágenes con el navegador, que bloquea las respuestas de servidores que no envían `Access-Control-Allow-Origin` (por ejemplo, URLs de Storyblok). Para que cualquier URL pegada funcione, `utils/image_url.dart` reenvía automáticamente esas imágenes por el proxy público `wsrv.nl`, que sí agrega el header CORS. Es transparente: se guarda la URL original y solo se reescribe al mostrarla en Web. En Android se usa la URL directa. Los hosts conocidos con CORS (Unsplash, Picsum, etc.) no se reenvían.
 
 ## Dependencias principales
 

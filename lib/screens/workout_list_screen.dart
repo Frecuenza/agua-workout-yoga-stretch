@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/workout_service.dart';
 import 'workout_form_screen.dart';
+import 'workout_player_screen.dart';
 
 class WorkoutListScreen extends StatelessWidget {
   const WorkoutListScreen({super.key});
@@ -41,9 +42,30 @@ class WorkoutListScreen extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed: () => service.deleteWorkout(w.id),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.play_circle_filled,
+                            color: Color(0xFF6B8E5A), size: 32),
+                        tooltip: 'Iniciar workout',
+                        onPressed: w.rutinaIds.isEmpty
+                            ? null
+                            : () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        WorkoutPlayerScreen(workout: w),
+                                  ),
+                                );
+                              },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete),
+                        onPressed: () => service.deleteWorkout(w.id),
+                      ),
+                    ],
                   ),
                   onTap: () {
                     Navigator.push(

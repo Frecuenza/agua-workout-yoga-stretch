@@ -4,6 +4,7 @@ import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../models/rutina.dart';
 import '../models/workout.dart';
+import '../utils/image_url.dart';
 import 'rutina_form_screen.dart';
 
 class RutinaListScreen extends StatefulWidget {
@@ -385,7 +386,7 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                               child: Image.network(
-                                                r.fotoPath!,
+                                                imageUrl(r.fotoPath!),
                                                 width: 48,
                                                 height: 48,
                                                 fit: BoxFit.cover,
