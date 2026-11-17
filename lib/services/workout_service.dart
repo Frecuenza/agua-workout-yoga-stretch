@@ -69,6 +69,21 @@ class WorkoutService with ChangeNotifier {
     notifyListeners();
   }
 
+  // Agrega varias rutinas a un workout de una sola vez
+  Future<void> addRutinas(String workoutId, List<String> rutinaIds) async {
+    final idx = _workouts.indexWhere((w) => w.id == workoutId);
+    if (idx < 0 || rutinaIds.isEmpty) return;
+    final nuevas = rutinaIds
+        .where((id) => !_workouts[idx].rutinaIds.contains(id))
+        .toList();
+    if (nuevas.isEmpty) return;
+    _workouts[idx] = _workouts[idx].copyWith(
+      rutinaIds: [..._workouts[idx].rutinaIds, ...nuevas],
+    );
+    await _save();
+    notifyListeners();
+  }
+
   // Quita una rutina de un workout
   Future<void> removeRutina(String workoutId, String rutinaId) async {
     final idx = _workouts.indexWhere((w) => w.id == workoutId);

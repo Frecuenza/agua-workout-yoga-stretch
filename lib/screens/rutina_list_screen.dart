@@ -17,6 +17,8 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
   final _busquedaController = TextEditingController();
   String _query = '';
   final Set<String> _filtrosWorkoutIds = <String>{};
+  bool _modoSeleccion = false;
+  final Set<String> _seleccionadas = <String>{};
 
   @override
   void dispose() {
@@ -61,6 +63,86 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
               child: const Text('Listo'),
             ),
           ],
+        );
+      },
+    );
+  }
+
+  void _toggleSeleccion(String id, bool seleccionada) {
+    setState(() {
+      if (seleccionada) {
+        _seleccionadas.add(id);
+      } else {
+        _seleccionadas.remove(id);
+      }
+    });
+  }
+
+  void _salirSeleccion() {
+    setState(() {
+      _modoSeleccion = false;
+      _seleccionadas.clear();
+    });
+  }
+
+  void _mostrarWorkoutsMulti(BuildContext context, WorkoutService ws) {
+    final seleccionados = <String>{};
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                'Agregar ${_seleccionadas.length} ${_seleccionadas.length == 1 ? 'rutina' : 'rutinas'} a workouts',
+              ),
+              content: SizedBox(
+                width: double.minPositive,
+                child: ws.workouts.isEmpty
+                    ? const Text('No hay workouts. Crea uno primero.')
+                    : SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: ws.workouts.map((w) {
+                            final marcado = seleccionados.contains(w.id);
+                            return CheckboxListTile(
+                              title: Text(w.nombre),
+                              subtitle: Text('${w.rutinaIds.length} rutinas'),
+                              value: marcado,
+                              onChanged: (bool? value) {
+                                setDialogState(() {
+                                  if (value == true) {
+                                    seleccionados.add(w.id);
+                                  } else {
+                                    seleccionados.remove(w.id);
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: seleccionados.isEmpty
+                      ? null
+                      : () {
+                          for (final wid in seleccionados) {
+                            ws.addRutinas(wid, _seleccionadas.toList());
+                          }
+                          Navigator.pop(context);
+                          _salirSeleccion();
+                        },
+                  child: const Text('Agregar'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -171,9 +253,31 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Rutinas'),
+        title: Text(
+          _modoSeleccion
+              ? '${_seleccionadas.length} ${_seleccionadas.length == 1 ? 'seleccionada' : 'seleccionadas'}'
+              : 'Rutinas',
+        ),
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
+        leading: _modoSeleccion
+            ? IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Cancelar selección',
+                onPressed: _salirSeleccion,
+              )
+            : null,
+        actions: [
+          if (!_modoSeleccion)
+            IconButton(
+              icon: const Icon(Icons.checklist),
+              tooltip: 'Seleccionar rutinas',
+              onPressed: () => setState(() {
+                _modoSeleccion = true;
+                _seleccionadas.clear();
+              }),
+            ),
+        ],
       ),
       body: Consumer2<RutinaService, WorkoutService>(
         builder: (context, service, workoutService, child) {
@@ -241,6 +345,7 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                             itemCount: filtradas.length,
                             buildDefaultDragHandles: false,
                             onReorder: (oldIndex, newIndex) {
+                              if (_modoSeleccion) return;
                               if (newIndex > oldIndex) newIndex -= 1;
                               final nuevoOrden =
                                   filtradas.map((r) => r.id).toList();
@@ -254,7 +359,13 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                                 key: ValueKey(r.id),
                                 margin: const EdgeInsets.only(bottom: 16),
                                 child: ListTile(
-                                  leading: Row(
+                                  leading: _modoSeleccion
+                                    ? Checkbox(
+                                        value: _seleccionadas.contains(r.id),
+                                        onChanged: (bool? value) =>
+                                            _toggleSeleccion(r.id, value ?? false),
+                                      )
+                                    : Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       ReorderableDragStartListener(
@@ -297,15 +408,16 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      IconButton(
-                                        icon: const Icon(Icons.add_circle_outline),
-                                        tooltip: 'Agregar a workout',
-                                        onPressed: () => _mostrarWorkouts(
-                                          context,
-                                          r,
-                                          workoutService,
+                                      if (!_modoSeleccion)
+                                        IconButton(
+                                          icon: const Icon(Icons.add_circle_outline),
+                                          tooltip: 'Agregar a workout',
+                                          onPressed: () => _mostrarWorkouts(
+                                            context,
+                                            r,
+                                            workoutService,
+                                          ),
                                         ),
-                                      ),
                                       IconButton(
                                         icon: const Icon(Icons.delete),
                                         onPressed: () {
@@ -315,15 +427,18 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                                       ),
                                     ],
                                   ),
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            RutinaFormScreen(rutina: r),
-                                      ),
-                                    );
-                                  },
+                                  onTap: _modoSeleccion
+                                    ? () => _toggleSeleccion(
+                                        r.id, !_seleccionadas.contains(r.id))
+                                    : () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                RutinaFormScreen(rutina: r),
+                                          ),
+                                        );
+                                      },
                                 ),
                               );
                             },
@@ -333,16 +448,27 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF6B8E5A),
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const RutinaFormScreen()),
-          );
-        },
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: _modoSeleccion
+          ? FloatingActionButton.extended(
+              backgroundColor: const Color(0xFF6B8E5A),
+              foregroundColor: Colors.white,
+              onPressed: _seleccionadas.isEmpty
+                  ? null
+                  : () => _mostrarWorkoutsMulti(
+                      context, context.read<WorkoutService>()),
+              icon: const Icon(Icons.playlist_add),
+              label: const Text('Agregar a workouts'),
+            )
+          : FloatingActionButton(
+              backgroundColor: const Color(0xFF6B8E5A),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RutinaFormScreen()),
+                );
+              },
+              child: const Icon(Icons.add),
+            ),
     );
   }
 }
