@@ -1,3 +1,4 @@
+import '../models/instruccion.dart';
 import '../models/rutina.dart';
 import '../utils/nombres.dart';
 import 'rutina_service.dart';
@@ -22,6 +23,7 @@ class _Fila {
   final String? fotoPath;
   final String? description;
   final List<String> workouts;
+  final List<Instruccion> instrucciones;
 
   _Fila({
     required this.numero,
@@ -31,6 +33,7 @@ class _Fila {
     required this.fotoPath,
     required this.description,
     required this.workouts,
+    required this.instrucciones,
   });
 }
 
@@ -41,7 +44,7 @@ class CsvImportService {
   CsvImportService(this._rutinas, this._workouts);
 
   static const String formato =
-      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout';
+      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones';
 
   static const Map<String, String> _alias = {
     'nombre': 'nombre',
@@ -59,6 +62,10 @@ class CsvImportService {
     'fotopath': 'foto',
     'descripcion': 'descripcion',
     'description': 'descripcion',
+    'instrucciones': 'instrucciones',
+    'instruccion': 'instrucciones',
+    'pasos': 'instrucciones',
+    'steps': 'instrucciones',
     'workout': 'workout',
     'workouts': 'workout',
     'workoutnombre': 'workout',
@@ -72,6 +79,7 @@ class CsvImportService {
     'foto': 4,
     'descripcion': 5,
     'workout': 6,
+    'instrucciones': 7,
   };
 
   /// Parser CSV simple con soporte de comillas dobles y saltos de línea dentro
@@ -133,6 +141,67 @@ class CsvImportService {
     return filas;
   }
 
+  /// Parsea la celda `instrucciones`:
+  /// `texto::seg::10|texto::rep::5`. Devuelve null si hay algún error.
+  List<Instruccion>? _parsearInstrucciones(
+    String texto,
+    int numero,
+    List<String> errores,
+  ) {
+    final resultado = <Instruccion>[];
+    final pasos = texto.split('|');
+    const segundos = {'seg', 's', 'segundo', 'segundos', 'second', 'seconds'};
+    const repeticiones = {
+      'rep',
+      'r',
+      'repeticion',
+      'repeticiones',
+      'reps',
+      'repetition',
+      'repetitions',
+    };
+
+    for (var i = 0; i < pasos.length; i++) {
+      final paso = pasos[i].trim();
+      final etiqueta = 'Fila $numero, paso ${i + 1}';
+      if (paso.isEmpty) {
+        errores.add('$etiqueta: está vacío.');
+        return null;
+      }
+      final partes = paso.split('::');
+      if (partes.length < 3) {
+        errores.add('$etiqueta: usar texto::seg|rep::cantidad.');
+        return null;
+      }
+      final cantidadTexto = partes.last.trim();
+      final tipo = normalizarClave(partes[partes.length - 2]);
+      final textoPaso = partes.sublist(0, partes.length - 2).join('::').trim();
+      if (textoPaso.isEmpty) {
+        errores.add('$etiqueta: falta el texto.');
+        return null;
+      }
+      final cantidad = int.tryParse(cantidadTexto) ?? 0;
+      if (cantidad <= 0) {
+        errores.add('$etiqueta: cantidad inválida.');
+        return null;
+      }
+      final esSegundo = segundos.contains(tipo);
+      final esRepeticion = repeticiones.contains(tipo);
+      if (!esSegundo && !esRepeticion) {
+        errores.add('$etiqueta: el tipo debe ser seg o rep.');
+        return null;
+      }
+      resultado.add(
+        Instruccion(
+          texto: textoPaso,
+          duracionSegundos: esSegundo ? cantidad : 0,
+          repeticiones: esRepeticion ? cantidad : 0,
+        ),
+      );
+    }
+    return resultado.isEmpty ? null : resultado;
+  }
+
   List<_Fila> _leerFilas(String contenido, List<String> errores) {
     final filas = parsearFilas(contenido);
     if (filas.isEmpty) {
@@ -165,24 +234,53 @@ class CsvImportService {
         errores.add('Fila $numero: falta el nombre.');
         continue;
       }
-      final duracion = int.tryParse(celda(fila, 'duracion')) ?? 0;
-      final repeticiones = int.tryParse(celda(fila, 'repeticiones')) ?? 0;
-      if (duracion <= 0 && repeticiones <= 0) {
-        errores.add(
-          'Fila $numero ($nombre): ingresá duración o repeticiones.',
+      final textoInstrucciones = celda(fila, 'instrucciones');
+      List<Instruccion>? instrucciones;
+      if (textoInstrucciones.isNotEmpty) {
+        instrucciones = _parsearInstrucciones(
+          textoInstrucciones,
+          numero,
+          errores,
         );
-        continue;
+        if (instrucciones == null) continue;
       }
-      final unidad = normalizarClave(celda(fila, 'unidad'));
-      // Por compatibilidad se acepta la columna "unidad": si dice min,
-      // se convierte a segundos porque la app solo trabaja con segundos.
-      final enMinutos = unidad == 'min' ||
-          unidad == 'minutos' ||
-          unidad == 'm' ||
-          unidad == 'mins' ||
-          unidad == 'minute' ||
-          unidad == 'minutes';
-      final duracionSegundos = enMinutos ? duracion * 60 : duracion;
+
+      late final int duracionSegundos;
+      late final int repeticiones;
+      if (instrucciones != null && instrucciones.isNotEmpty) {
+        // Con instrucciones se omiten duración/repeticiones de la rutina y
+        // se guarda la suma de los pasos, igual que en el formulario.
+        duracionSegundos = instrucciones.fold(
+          0,
+          (total, i) => total + i.duracionSegundos,
+        );
+        repeticiones = instrucciones.fold(
+          0,
+          (total, i) => total + i.repeticiones,
+        );
+      } else {
+        final duracion = int.tryParse(celda(fila, 'duracion')) ?? 0;
+        final reps = int.tryParse(celda(fila, 'repeticiones')) ?? 0;
+        if (duracion <= 0 && reps <= 0) {
+          errores.add(
+            'Fila $numero ($nombre): ingresá duración o repeticiones.',
+          );
+          continue;
+        }
+        final unidad = normalizarClave(celda(fila, 'unidad'));
+        // Por compatibilidad se acepta la columna "unidad": si dice min,
+        // se convierte a segundos porque la app solo trabaja con segundos.
+        final enMinutos =
+            unidad == 'min' ||
+            unidad == 'minutos' ||
+            unidad == 'm' ||
+            unidad == 'mins' ||
+            unidad == 'minute' ||
+            unidad == 'minutes';
+        duracionSegundos = enMinutos ? duracion * 60 : duracion;
+        // Una rutina usa duración O repeticiones, nunca ambas.
+        repeticiones = duracionSegundos > 0 ? 0 : reps;
+      }
       final foto = celda(fila, 'foto');
       final descripcion = celda(fila, 'descripcion');
       final nombresWorkout = celda(fila, 'workout')
@@ -191,16 +289,18 @@ class CsvImportService {
           .where((w) => w.isNotEmpty)
           .toList();
 
-      resultado.add(_Fila(
-        numero: numero,
-        nombre: nombre,
-        duracion: duracionSegundos,
-        // Una rutina usa duración O repeticiones, nunca ambas.
-        repeticiones: duracionSegundos > 0 ? 0 : repeticiones,
-        fotoPath: foto.isEmpty ? null : foto,
-        description: descripcion.isEmpty ? null : descripcion,
-        workouts: nombresWorkout,
-      ));
+      resultado.add(
+        _Fila(
+          numero: numero,
+          nombre: nombre,
+          duracion: duracionSegundos,
+          repeticiones: repeticiones,
+          fotoPath: foto.isEmpty ? null : foto,
+          description: descripcion.isEmpty ? null : descripcion,
+          workouts: nombresWorkout,
+          instrucciones: instrucciones ?? const <Instruccion>[],
+        ),
+      );
     }
     return resultado;
   }
@@ -214,7 +314,7 @@ class CsvImportService {
     if (filas.isEmpty) return resultado;
 
     final porNombre = {
-      for (final r in _rutinas.rutinas) normalizarNombre(r.nombre): r
+      for (final r in _rutinas.rutinas) normalizarNombre(r.nombre): r,
     };
     final nuevas = <Rutina>[];
     final actualizadas = <Rutina>[];
@@ -224,14 +324,15 @@ class CsvImportService {
     var contador = 0;
 
     Rutina construir(String id, _Fila f, Rutina? existente) => Rutina(
-          id: id,
-          nombre: f.nombre,
-          duracion: f.duracion,
-          repeticiones: f.repeticiones,
-          fotoPath: f.fotoPath,
-          description: f.description,
-          fechaCreacion: existente?.fechaCreacion,
-        );
+      id: id,
+      nombre: f.nombre,
+      duracion: f.duracion,
+      repeticiones: f.repeticiones,
+      fotoPath: f.fotoPath,
+      description: f.description,
+      fechaCreacion: existente?.fechaCreacion,
+      instrucciones: f.instrucciones,
+    );
 
     for (final fila in filas) {
       final clave = normalizarNombre(fila.nombre);
@@ -267,11 +368,14 @@ class CsvImportService {
     };
     resultado.vinculaciones = vinculaciones.entries.fold<int>(
       0,
-      (total, entry) => total +
+      (total, entry) =>
+          total +
           entry.value
-              .where((id) => !(idsExistentes[normalizarNombre(entry.key)] ??
-                      <String>{})
-                  .contains(id))
+              .where(
+                (id) =>
+                    !(idsExistentes[normalizarNombre(entry.key)] ?? <String>{})
+                        .contains(id),
+              )
               .length,
     );
 

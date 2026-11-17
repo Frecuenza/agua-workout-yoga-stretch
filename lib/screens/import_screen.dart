@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../services/csv_import_service.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
@@ -78,8 +80,9 @@ class _ImportScreenState extends State<ImportScreen> {
                 children: [
                   Text(
                     'Formato del archivo',
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   const Text(
@@ -112,14 +115,17 @@ class _ImportScreenState extends State<ImportScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const SelectableText(
-                      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout\n'
-                      'Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino\n'
-                      'Sentadillas,0,,20,,3 series,Rutina de piernas|Yoga matutino',
+                      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
+                      'Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,\n'
+                      'Respiración,,,,,"Inhala y exhala",Yoga matutino,"Inhala::seg::10|Exhala::seg::20|Repite::rep::5"',
                       style: TextStyle(fontFamily: 'monospace', fontSize: 12),
                     ),
                   ),
                   const SizedBox(height: 12),
                   const Text(
+                    'Instrucciones: texto::seg::10 o texto::rep::5, separadas '
+                    'con | en un solo campo. Si hay instrucciones, se ignoran '
+                    'duración y repeticiones de la rutina.\n'
                     'Varios workouts en una misma rutina: separalos con | o ;. '
                     'Unidad: min o seg (por defecto min). '
                     'El nombre de la rutina se usa para detectar duplicados.',
@@ -135,8 +141,10 @@ class _ImportScreenState extends State<ImportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Rutinas que ya existen',
-                      style: theme.textTheme.titleMedium),
+                  Text(
+                    'Rutinas que ya existen',
+                    style: theme.textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 4),
                   SegmentedButton<bool>(
                     segments: const [
@@ -147,7 +155,7 @@ class _ImportScreenState extends State<ImportScreen> {
                     onSelectionChanged: _importando
                         ? null
                         : (selection) =>
-                            setState(() => _actualizar = selection.first),
+                              setState(() => _actualizar = selection.first),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -170,7 +178,9 @@ class _ImportScreenState extends State<ImportScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.upload_file),
-            label: Text(_importando ? 'Importando...' : 'Seleccionar archivo CSV'),
+            label: Text(
+              _importando ? 'Importando...' : 'Seleccionar archivo CSV',
+            ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
@@ -190,8 +200,9 @@ class _ImportScreenState extends State<ImportScreen> {
                   children: [
                     Text(
                       'Importación finalizada',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text('Rutinas creadas: ${_resultado!.creadas}'),
@@ -209,8 +220,7 @@ class _ImportScreenState extends State<ImportScreen> {
                       ..._resultado!.errores.map(
                         (e) => Padding(
                           padding: const EdgeInsets.only(bottom: 2),
-                          child: Text('• $e',
-                              style: theme.textTheme.bodySmall),
+                          child: Text('• $e', style: theme.textTheme.bodySmall),
                         ),
                       ),
                     ],
