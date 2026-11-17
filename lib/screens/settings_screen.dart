@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/theme_service.dart';
 import '../services/config_service.dart';
+import 'import_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -80,6 +81,17 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => _editarDescanso(context, config),
               );
             },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.upload_file),
+            title: const Text('Importar rutinas (CSV)'),
+            subtitle: const Text('Carga masiva y vínculo con workouts'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ImportScreen()),
+            ),
           ),
           const Divider(),
           // Espacio para futuras configuraciones

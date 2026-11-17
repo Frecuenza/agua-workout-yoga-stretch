@@ -35,6 +35,26 @@ class RutinaService with ChangeNotifier {
     notifyListeners();
   }
 
+  // Agrega varias rutinas de una sola vez (para importación CSV).
+  Future<void> addRutinas(List<Rutina> nuevas) async {
+    if (nuevas.isEmpty) return;
+    _rutinas.insertAll(0, nuevas);
+    await _save();
+    notifyListeners();
+  }
+
+  // Actualiza varias rutinas existentes de una sola vez (para importación CSV).
+  Future<void> updateRutinas(List<Rutina> actualizadas) async {
+    if (actualizadas.isEmpty) return;
+    final porId = {for (final r in actualizadas) r.id: r};
+    for (var i = 0; i < _rutinas.length; i++) {
+      final r = porId[_rutinas[i].id];
+      if (r != null) _rutinas[i] = r;
+    }
+    await _save();
+    notifyListeners();
+  }
+
   // Reordena las rutinas según el orden de IDs dado (arrastrar y soltar).
   // Las rutinas no incluidas en orderedIds conservan su posición.
   Future<void> reorderRutinas(List<String> orderedIds) async {
