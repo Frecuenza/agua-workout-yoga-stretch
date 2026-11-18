@@ -223,15 +223,17 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
     } else {
       service.addRutina(rutina);
     }
-    // Sincronizar la pertenencia a workouts
-    final workoutService = context.read<WorkoutService>();
-    for (final workout in workoutService.workouts) {
-      final debeEstar = _workoutIds.contains(workout.id);
-      final esta = workout.rutinaIds.contains(rutina.id);
-      if (debeEstar && !esta) {
-        await workoutService.addRutina(workout.id, rutina.id);
-      } else if (!debeEstar && esta) {
-        await workoutService.removeRutina(workout.id, rutina.id);
+    // La pertenencia a workouts solo se edita al crear la rutina.
+    if (widget.rutina == null) {
+      final workoutService = context.read<WorkoutService>();
+      for (final workout in workoutService.workouts) {
+        final debeEstar = _workoutIds.contains(workout.id);
+        final esta = workout.rutinaIds.contains(rutina.id);
+        if (debeEstar && !esta) {
+          await workoutService.addRutina(workout.id, rutina.id);
+        } else if (!debeEstar && esta) {
+          await workoutService.removeRutina(workout.id, rutina.id);
+        }
       }
     }
     Navigator.pop(context);
@@ -677,41 +679,43 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                             )),
               ),
             ),
-            const SizedBox(height: 24),
-            Text(
-              'Workouts (${_workoutIds.length} seleccionados)',
-              style: TextStyle(
-                fontSize: 16,
-                color: ColoresTema.acento(context),
+            if (widget.rutina == null) ...[
+              const SizedBox(height: 24),
+              Text(
+                'Workouts (${_workoutIds.length} seleccionados)',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: ColoresTema.acento(context),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Consumer<WorkoutService>(
-              builder: (context, workoutService, _) {
-                if (workoutService.workouts.isEmpty) {
-                  return const Text(
-                    'No hay workouts. Crea uno desde la pestaña Workouts.',
-                  );
-                }
-                return Column(
-                  children: workoutService.workouts.map((w) {
-                    return CheckboxListTile(
-                      title: Text(w.nombre),
-                      value: _workoutIds.contains(w.id),
-                      onChanged: (bool? value) {
-                        setState(() {
-                          if (value == true) {
-                            _workoutIds.add(w.id);
-                          } else {
-                            _workoutIds.remove(w.id);
-                          }
-                        });
-                      },
+              const SizedBox(height: 8),
+              Consumer<WorkoutService>(
+                builder: (context, workoutService, _) {
+                  if (workoutService.workouts.isEmpty) {
+                    return const Text(
+                      'No hay workouts. Crea uno desde la pestaña Workouts.',
                     );
-                  }).toList(),
-                );
-              },
-            ),
+                  }
+                  return Column(
+                    children: workoutService.workouts.map((w) {
+                      return CheckboxListTile(
+                        title: Text(w.nombre),
+                        value: _workoutIds.contains(w.id),
+                        onChanged: (bool? value) {
+                          setState(() {
+                            if (value == true) {
+                              _workoutIds.add(w.id);
+                            } else {
+                              _workoutIds.remove(w.id);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+            ],
             const SizedBox(height: 32),
             FilledButton(
               onPressed: _save,
