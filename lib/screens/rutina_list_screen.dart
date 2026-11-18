@@ -546,25 +546,11 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
         },
       ),
       floatingActionButton: _modoSeleccion
-          ? Row(
+          ? Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 FloatingActionButton.extended(
-                  heroTag: 'eliminar_rutinas',
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Colors.white,
-                  onPressed: _seleccionadas.isEmpty
-                      ? null
-                      : () => _eliminarSeleccionadas(
-                          context.read<RutinaService>(),
-                          context.read<WorkoutService>(),
-                        ),
-                  icon: const Icon(Icons.delete),
-                  label: const Text('Eliminar rutinas'),
-                ),
-                const SizedBox(width: 8),
-                FloatingActionButton.extended(
-                  heroTag: 'agregar_workouts',
                   backgroundColor: const Color(0xFF6B8E5A),
                   foregroundColor: Colors.white,
                   onPressed: _seleccionadas.isEmpty
@@ -575,6 +561,19 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                         ),
                   icon: const Icon(Icons.playlist_add),
                   label: const Text('Agregar a workouts'),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.extended(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Colors.white,
+                  onPressed: _seleccionadas.isEmpty
+                      ? null
+                      : () => _eliminarSeleccionadas(
+                          context.read<RutinaService>(),
+                          context.read<WorkoutService>(),
+                        ),
+                  icon: const Icon(Icons.delete),
+                  label: const Text('Eliminar rutinas'),
                 ),
               ],
             )
