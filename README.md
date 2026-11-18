@@ -231,19 +231,36 @@ la app en segundo plano, sin obligar a mantener la pantalla encendida. Se libera
 al pausar, al salir, al terminar el workout o al destruir la actividad.
 
 Se implementa con un `MethodChannel` (`com.example.yoga_app/wakelock`) registrado
-en `MainActivity.kt`, con un servicio `NoOp` en Web/tests. Permisos declarados
-en `android/app/src/main/AndroidManifest.xml`:
+en `MainActivity.kt`, con un servicio `NoOp` en Web/tests.
+
+### Controles en la pantalla bloqueada
+
+Mientras el workout está activo, `WorkoutPlayerService` muestra una notificación
+de primer plano con **Anterior / Pausar-Reanudar / Siguiente** y registra una
+`MediaSession`, por lo que los botones también aparecen en el widget de medios
+de la pantalla bloqueada. Los botones ejecutan las mismas acciones que los de la
+UI (`_anterior`, `_togglePausa` y `_siguiente`). La notificación se actualiza con
+el nombre del workout y el paso actual, y se retira al salir o terminar.
+
+Android 13+ exige permiso para mostrar notificaciones: la primera vez que se
+inicia un workout se pide `POST_NOTIFICATIONS`. Si se rechaza, el entrenamiento
+sigue funcionando (incluido el wake lock), pero no habrá controles en la pantalla
+bloqueada hasta habilitar las notificaciones desde Ajustes.
+
+Permisos declarados en `android/app/src/main/AndroidManifest.xml`:
 
 | Permiso | Motivo |
 | --- | --- |
 | `android.permission.INTERNET` | Cargar fotos remotas y el proxy de imágenes en builds release. |
 | `android.permission.WAKE_LOCK` | Mantener la cuenta activa con la pantalla apagada. Es un permiso *normal*: no se solicita en runtime. |
+| `android.permission.POST_NOTIFICATIONS` | Mostrar la notificación con los controles (se pide en runtime en Android 13+). |
+| `android.permission.FOREGROUND_SERVICE` | Ejecutar el servicio del reproductor. |
+| `android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Tipo de foreground service en Android 14+. |
 
 **No se declaran permisos de almacenamiento** (`READ_EXTERNAL_STORAGE`,
 `WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`). La importación de CSV usa
 el *Storage Access Framework* de `file_picker`, que no requiere permisos de
-archivos y es lo que Google Play recomienda. Tampoco se pide
-`POST_NOTIFICATIONS`: la app no muestra notificaciones.
+archivos y es lo que Google Play recomienda.
 
 Antes de publicar en Google Play también hay que:
 

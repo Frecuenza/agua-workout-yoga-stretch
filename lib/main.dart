@@ -7,6 +7,7 @@ import 'services/theme_service.dart';
 import 'services/config_service.dart';
 import 'services/tts_service.dart';
 import 'services/wake_lock_service.dart';
+import 'services/media_controls_service.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
@@ -15,6 +16,7 @@ void main() async {
   await config.ready;
   final tts = TtsService(config: config);
   await tts.initialize();
+  final media = MediaControlsService();
 
   // Esperar la carga local antes de mostrar la UI evita que una lectura lenta
   // de shared_preferences pise datos creados/importados justo al arrancar.
@@ -32,6 +34,7 @@ void main() async {
         ChangeNotifierProvider.value(value: config),
         Provider<TtsService>.value(value: tts),
         Provider<WakeLockService>.value(value: MethodChannelWakeLockService()),
+        Provider<MediaControlsService>.value(value: media),
       ],
       child: const MyApp(),
     ),
