@@ -169,6 +169,56 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  void _editarVelocidadVoz(BuildContext context, ConfigService config) {
+    var valor = config.velocidadVoz;
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Velocidad de la voz'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${valor.toStringAsFixed(1)}×',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  Slider(
+                    value: valor,
+                    min: ConfigService.velocidadVozMinima,
+                    max: ConfigService.velocidadVozMaxima,
+                    divisions: 10,
+                    label: '${valor.toStringAsFixed(1)}×',
+                    onChanged: (nuevo) => setState(() => valor = nuevo),
+                  ),
+                  const Text(
+                    '1.0× es la velocidad normal. Menos es más lento.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    config.setVelocidadVoz(valor);
+                    Navigator.pop(context);
+                  },
+                  child: const Text('Guardar'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _guardar(BuildContext context, ConfigService config, String texto) {
     final valor = int.tryParse(texto.trim()) ?? config.descansoGlobalSegundos;
     config.setDescansoGlobalSegundos(valor);
@@ -258,6 +308,20 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 value: config.leerInstrucciones,
                 onChanged: (value) => config.setLeerInstrucciones(value),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return ListTile(
+                leading: const Icon(Icons.speed),
+                title: const Text('Velocidad de la voz'),
+                subtitle: Text(
+                  '${config.velocidadVoz.toStringAsFixed(1)}× '
+                  '(preparación, descansos e instrucciones)',
+                ),
+                trailing: const Icon(Icons.edit),
+                onTap: () => _editarVelocidadVoz(context, config),
               );
             },
           ),

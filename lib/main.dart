@@ -12,7 +12,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final config = ConfigService();
   await config.ready;
-  final tts = TtsService();
+  final tts = TtsService(config: config);
   await tts.initialize();
 
   runApp(

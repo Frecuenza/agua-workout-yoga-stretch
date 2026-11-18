@@ -21,21 +21,27 @@ class ConfigService with ChangeNotifier {
   static const String _keyLeerInstrucciones = 'leer_instrucciones';
   static const String _keyLecturaVoz = 'lectura_voz';
   static const String _keyLeerDescripcion = 'leer_descripcion_voz';
+  static const String _keyVelocidadVoz = 'velocidad_voz';
   static const int valorPorDefecto = 30;
   static const int intervaloPorDefecto = 3;
   static const int conteoPorDefecto = 3;
+  static const double velocidadVozPorDefecto = 0.9;
+  static const double velocidadVozMinima = 0.5;
+  static const double velocidadVozMaxima = 1.5;
 
   int _descansoGlobalSegundos = valorPorDefecto;
   int _intervaloRepeticiones = intervaloPorDefecto;
   int _segundosConteo = conteoPorDefecto;
   bool _leerInstrucciones = false;
   ModoLecturaVoz _modoLecturaVoz = ModoLecturaVoz.titulo;
+  double _velocidadVoz = velocidadVozPorDefecto;
 
   int get descansoGlobalSegundos => _descansoGlobalSegundos;
   int get intervaloRepeticiones => _intervaloRepeticiones;
   int get segundosConteo => _segundosConteo;
   bool get leerInstrucciones => _leerInstrucciones;
   ModoLecturaVoz get modoLecturaVoz => _modoLecturaVoz;
+  double get velocidadVoz => _velocidadVoz;
 
   /// Se expone para poder cargar la preferencia antes de iniciar la app.
   late final Future<void> ready;
@@ -50,6 +56,10 @@ class ConfigService with ChangeNotifier {
     _intervaloRepeticiones = prefs.getInt(_keyIntervalo) ?? intervaloPorDefecto;
     _segundosConteo = prefs.getInt(_keyConteo) ?? conteoPorDefecto;
     _leerInstrucciones = prefs.getBool(_keyLeerInstrucciones) ?? false;
+    final velocidadGuardada = prefs.getDouble(_keyVelocidadVoz);
+    if (velocidadGuardada != null) {
+      _velocidadVoz = _limitarVelocidad(velocidadGuardada);
+    }
     final guardado = prefs.getString(_keyLecturaVoz);
     if (guardado != null) {
       _modoLecturaVoz = ModoLecturaVoz.values.firstWhere(
@@ -93,6 +103,21 @@ class ConfigService with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyLeerInstrucciones, value);
+  }
+
+  /// Velocidad de la síntesis de voz. `1.0` es la velocidad normal; el rango
+  /// permitido es 0.5–1.5 para no caer en valores inaudibles.
+  Future<void> setVelocidadVoz(double value) async {
+    _velocidadVoz = _limitarVelocidad(value);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_keyVelocidadVoz, _velocidadVoz);
+  }
+
+  double _limitarVelocidad(double value) {
+    if (value < velocidadVozMinima) return velocidadVozMinima;
+    if (value > velocidadVozMaxima) return velocidadVozMaxima;
+    return value;
   }
 
   Future<void> setDescansoGlobalSegundos(int value) async {

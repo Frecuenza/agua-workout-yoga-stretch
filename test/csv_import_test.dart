@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yoga_app/services/csv_import_service.dart';
@@ -99,5 +101,140 @@ void main() {
     expect(result.creadas, 0);
     expect(result.errores, hasLength(1));
     expect(result.errores.first, contains('duración o repeticiones'));
+  });
+
+  test(
+    'importa instrucciones segundas y repeticiones desde una sola celda',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final rutinas = RutinaService();
+      final service = CsvImportService(rutinas, WorkoutService());
+
+      final result = await service.importar(
+        'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
+        'Respiración,999,seg,999,,"Inhala y exhala",Yoga matutino,'
+        '"Inhala:seg:10|Exhala:seg:20|Repite:rep:5"\n',
+        actualizarExistentes: false,
+      );
+
+      expect(result.hayErrores, isFalse);
+      expect(result.creadas, 1);
+      final r = rutinas.rutinas.single;
+      // Con instrucciones se ignoran duración/repeticiones de la fila.
+      expect(r.duracion, 30);
+      expect(r.repeticiones, 5);
+      expect(r.instrucciones, hasLength(3));
+      expect(r.instrucciones[0].texto, 'Inhala');
+      expect(r.instrucciones[0].duracionSegundos, 10);
+      expect(r.instrucciones[0].repeticiones, 0);
+      expect(r.instrucciones[1].texto, 'Exhala');
+      expect(r.instrucciones[1].duracionSegundos, 20);
+      expect(r.instrucciones[2].texto, 'Repite');
+      expect(r.instrucciones[2].duracionSegundos, 0);
+      expect(r.instrucciones[2].repeticiones, 5);
+    },
+  );
+
+  test('acepta alias de tipo y texto con : en las instrucciones', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    final service = CsvImportService(rutinas, WorkoutService());
+
+    final result = await service.importar(
+      'nombre,pasos\n'
+      '"Respiración","Nota: importante:segundos:2|Vuelta:reps:3"\n',
+      actualizarExistentes: false,
+    );
+
+    expect(result.hayErrores, isFalse);
+    expect(result.creadas, 1);
+    final pasos = rutinas.rutinas.single.instrucciones;
+    expect(pasos[0].texto, 'Nota: importante');
+    expect(pasos[0].duracionSegundos, 2);
+    expect(pasos[1].repeticiones, 3);
+  });
+
+  test(
+    'pasos inválidos se reportan con fila y paso y se ignora la fila',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = CsvImportService(RutinaService(), WorkoutService());
+
+      final result = await service.importar(
+        'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
+        'Mala,0,,0,,,,Inhala:min:10\n'
+        'Mala 2,0,,0,,,,Inhala:seg:0\n'
+        'Mala 3,0,,0,,,,"Inhala:seg:10||Exhala:seg:10"\n',
+        actualizarExistentes: false,
+      );
+
+      expect(result.creadas, 0);
+      expect(result.errores, hasLength(3));
+      expect(result.errores[0], contains('Fila 2, paso 1'));
+      expect(result.errores[0], contains('seg o rep'));
+      expect(result.errores[1], contains('Fila 3, paso 1'));
+      expect(result.errores[1], contains('cantidad inválida'));
+      expect(result.errores[2], contains('Fila 4, paso 2'));
+    },
+  );
+
+  test('sin encabezado lee instrucciones en la octava columna', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    final service = CsvImportService(rutinas, WorkoutService());
+
+    final result = await service.importar(
+      'Saludo,0,,0,,,,"Inhala:s:3|Exhala:r:2"\n',
+      actualizarExistentes: false,
+    );
+
+    expect(result.hayErrores, isFalse);
+    expect(rutinas.rutinas.single.instrucciones, hasLength(2));
+    expect(rutinas.rutinas.single.instrucciones.first.duracionSegundos, 3);
+    expect(rutinas.rutinas.single.instrucciones.last.repeticiones, 2);
+  });
+
+  test('acepta :: como separador legacy', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    final service = CsvImportService(rutinas, WorkoutService());
+
+    final result = await service.importar(
+      'nombre,instrucciones\n'
+      'Legacy,"Inhala::seg::4|Repite::rep::2"\n',
+      actualizarExistentes: false,
+    );
+
+    expect(result.hayErrores, isFalse);
+    final pasos = rutinas.rutinas.single.instrucciones;
+    expect(pasos[0].texto, 'Inhala');
+    expect(pasos[0].duracionSegundos, 4);
+    expect(pasos[1].repeticiones, 2);
+  });
+
+  test('el CSV de ejemplo importa 5 rutinas con instrucciones', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    final workouts = WorkoutService();
+    final service = CsvImportService(rutinas, workouts);
+    final contenido = File('examples/rutinas_yoga_basicas.csv')
+        .readAsStringSync();
+
+    final result = await service.importar(
+      contenido,
+      actualizarExistentes: false,
+    );
+
+    expect(result.hayErrores, isFalse);
+    expect(result.creadas, 5);
+    expect(rutinas.rutinas.every((r) => r.tieneInstrucciones), isTrue);
+    expect(
+      rutinas.rutinas.every((r) => r.fotoPath?.startsWith('https://') ?? false),
+      isTrue,
+    );
+    expect(
+      workouts.workouts.map((w) => w.nombre),
+      containsAll(['Yoga básico', 'Rutina matutina']),
+    );
   });
 }

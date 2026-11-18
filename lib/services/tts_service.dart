@@ -9,12 +9,30 @@ import 'config_service.dart';
 /// y el idioma del dispositivo, detectado automáticamente.
 class TtsService {
   final FlutterTts _tts = FlutterTts();
+  final ConfigService? _config;
   bool _inicializado = false;
+  double _velocidadAplicada = 1.0;
+
+  TtsService({ConfigService? config}) : _config = config {
+    _config?.addListener(_onConfigCambio);
+  }
+
+  double get _velocidadVoz => _config?.velocidadVoz ?? 1.0;
+
+  /// Si el usuario cambia la velocidad en Config., la aplica en caliente sin
+  /// reiniciar la app ni esperar al próximo workout.
+  void _onConfigCambio() {
+    final nueva = _velocidadVoz;
+    if (!_inicializado || nueva == _velocidadAplicada) return;
+    _velocidadAplicada = nueva;
+    _tts.setSpeechRate(nueva).catchError((dynamic _) {});
+  }
 
   Future<void> initialize() async {
     if (_inicializado) return;
     try {
-      await _tts.setSpeechRate(1.0);
+      _velocidadAplicada = _velocidadVoz;
+      await _tts.setSpeechRate(_velocidadAplicada);
       await _tts.setVolume(1.0);
       await _tts.setPitch(1.0);
       await _aplicarIdiomaDelDispositivo();

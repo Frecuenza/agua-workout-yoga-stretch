@@ -12,7 +12,7 @@ import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../services/config_service.dart';
 import '../services/tts_service.dart';
-import '../utils/image_url.dart';
+import '../widgets/imagen_remota.dart';
 
 class WorkoutPlayerScreen extends StatefulWidget {
   final Workout workout;
@@ -628,8 +628,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(16),
                             child: tieneImagen
-                                ? Image.network(
-                                    imageUrl(siguiente.fotoPath!),
+                                ? ImagenRemota(
+                                    url: siguiente.fotoPath!,
                                     fit: BoxFit.contain,
                                     errorBuilder:
                                         (context, error, stackTrace) =>
@@ -814,8 +814,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                 fit: StackFit.expand,
                 children: [
                   if (imagen)
-                    Image.network(
-                      imageUrl(r.fotoPath!),
+                    ImagenRemota(
+                      url: r.fotoPath!,
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) =>
                           const Center(
@@ -1054,7 +1054,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                         ),
                         const SizedBox(width: 8),
                         const Text(
-                          'Auto',
+                          'Auto/Pause',
                           style: TextStyle(color: Colors.white70),
                         ),
                         const Spacer(),

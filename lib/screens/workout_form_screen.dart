@@ -6,7 +6,8 @@ import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
-import '../utils/image_url.dart';
+import '../utils/colores_tema.dart';
+import '../widgets/imagen_remota.dart';
 
 class WorkoutFormScreen extends StatefulWidget {
   final Workout? workout;
@@ -78,17 +79,21 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
 
   Widget _miniatura(Rutina r) {
     if (r.fotoPath == null || r.fotoPath!.isEmpty) {
-      return const Icon(Icons.fitness_center, color: Color(0xFF8B7355));
+      return Icon(
+        Icons.fitness_center,
+        color: ColoresTema.textoSecundario(context),
+      );
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
-      child: Image.network(
-        imageUrl(r.fotoPath!),
+      child: ImagenRemota(
+        url: r.fotoPath!,
         width: 48,
         height: 48,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) =>
-            const Icon(Icons.broken_image, color: Color(0xFF8B7355)),
+        fallback: Icon(
+          Icons.broken_image,
+          color: ColoresTema.textoSecundario(context),
+        ),
       ),
     );
   }
@@ -139,11 +144,11 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                     const SizedBox(height: 24),
                     Row(
                       children: [
-                        const Text(
+                        Text(
                           'Descripción',
                           style: TextStyle(
                             fontSize: 16,
-                            color: Color(0xFF6B8E5A),
+                            color: ColoresTema.acento(context),
                           ),
                         ),
                         const Spacer(),
@@ -153,7 +158,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                                 setState(() => _editandoDescripcion = false),
                             icon: const Icon(Icons.visibility, size: 20),
                             tooltip: 'Previsualizar',
-                            color: const Color(0xFF6B8E5A),
+                            color: ColoresTema.acento(context),
                           )
                         else
                           TextButton.icon(
@@ -174,9 +179,11 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                         constraints: const BoxConstraints(minHeight: 80),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF9F5F0),
+                          color: ColoresTema.fondoPanel(context),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFE8D5C4)),
+                          border: Border.all(
+                            color: ColoresTema.bordePanel(context),
+                          ),
                         ),
                         child: _editandoDescripcion
                             ? TextFormField(
@@ -188,14 +195,57 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                                 maxLines: null,
                               )
                             : (_descripcionController.text.trim().isEmpty
-                                  ? const Text(
+                                  ? Text(
                                       'Sin descripción. Toca para agregar Markdown.',
                                       style: TextStyle(
-                                        color: Color(0xFF8B7355),
+                                        color: ColoresTema.textoSecundario(
+                                          context,
+                                        ),
                                       ),
                                     )
                                   : MarkdownBody(
                                       data: _descripcionController.text,
+                                      styleSheet: MarkdownStyleSheet(
+                                        p: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                        strong: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                        em: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                        h1: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                        h2: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                        h3: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                        listBullet: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                        a: const TextStyle(
+                                          color: ColoresTema.verdeClaro,
+                                        ),
+                                      ),
                                     )),
                       ),
                     ),
@@ -208,19 +258,19 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Orden de ejecución',
                         style: TextStyle(
                           fontSize: 16,
-                          color: Color(0xFF6B8E5A),
+                          color: ColoresTema.acento(context),
                         ),
                       ),
                       if (seleccionadas.isNotEmpty)
-                        const Text(
+                        Text(
                           'Arrastrá ⋮≡ para cambiar el orden en que aparecerán al dar play.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF8B7355),
+                            color: ColoresTema.textoSecundario(context),
                           ),
                         ),
                     ],
@@ -256,7 +306,9 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                                 .colorScheme
                                 .surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE8D5C4)),
+                            border: Border.all(
+                              color: ColoresTema.bordePanel(context),
+                            ),
                           ),
                           child: ListTile(
                             visualDensity: VisualDensity.compact,
@@ -265,12 +317,14 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                               children: [
                                 ReorderableDragStartListener(
                                   index: index,
-                                  child: const SizedBox(
+                                  child: SizedBox(
                                     width: 32,
                                     height: 48,
                                     child: Icon(
                                       Icons.drag_indicator,
-                                      color: Color(0xFF8B7355),
+                                      color: ColoresTema.textoSecundario(
+                                        context,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -314,9 +368,9 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                   padding: const EdgeInsets.only(top: 24, bottom: 8),
                   child: Text(
                     'Agregar rutinas',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
-                      color: Color(0xFF6B8E5A),
+                      color: ColoresTema.acento(context),
                     ),
                   ),
                 ),
