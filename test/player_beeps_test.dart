@@ -27,11 +27,12 @@ class _BeepSpy extends BeepService {
   Future<void> dispose() async {}
 }
 
-Future<void> _armarRepeticiones(
+Future<void> _armarPlayer(
   WidgetTester tester, {
-  required int intervalo,
-  required int conteo,
+  required Rutina rutina,
   required _BeepSpy beeps,
+  int intervalo = 3,
+  int conteo = 3,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final config = ConfigService();
@@ -41,15 +42,13 @@ Future<void> _armarRepeticiones(
 
   final rutinas = RutinaService();
   await rutinas.ready;
-  await rutinas.addRutina(
-    Rutina(id: 'r', nombre: 'Sentadillas', duracion: 0, repeticiones: 10),
-  );
+  await rutinas.addRutina(rutina);
   final workouts = WorkoutService();
   await workouts.ready;
 
   final workout = Workout(
     id: 'w',
-    nombre: 'Piernas',
+    nombre: 'Entrenamiento',
     rutinaIds: ['r'],
     descansoSegundos: 0,
   );
@@ -70,35 +69,66 @@ Future<void> _armarRepeticiones(
   await tester.pump();
 }
 
+Rutina _repeticiones() =>
+    Rutina(id: 'r', nombre: 'Sentadillas', duracion: 0, repeticiones: 10);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets(
-    'el aviso suena antes de cada repeticion con intervalo de 5 segundos',
-    (tester) async {
-      final beeps = _BeepSpy();
-      await _armarRepeticiones(tester, intervalo: 5, conteo: 3, beeps: beeps);
-
-      expect(beeps.llamadas, isEmpty);
-
-      // Quedan 3 segundos para la primera repeticion: debe avisar.
-      await tester.pump(const Duration(seconds: 2));
-      expect(beeps.llamadas, contains('aviso'));
-
-      // Un intervalo despues vuelve a avisar y suena la repeticion.
-      await tester.pump(const Duration(seconds: 3));
-      expect(beeps.llamadas.where((b) => b == 'repeticion').length, 1);
-      await tester.pump(const Duration(seconds: 2));
-      expect(beeps.llamadas.where((b) => b == 'aviso').length, 2);
-    },
-  );
-
-  testWidgets('el aviso suena al iniciar si el intervalo es menor al conteo', (
+  testWidgets('las repeticiones no suenan el aviso de segundos de conteo', (
     tester,
   ) async {
     final beeps = _BeepSpy();
-    await _armarRepeticiones(tester, intervalo: 3, conteo: 3, beeps: beeps);
+    await _armarPlayer(
+      tester,
+      rutina: _repeticiones(),
+      beeps: beeps,
+      intervalo: 5,
+      conteo: 3,
+    );
 
+    expect(beeps.llamadas, isEmpty);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(beeps.llamadas, isEmpty);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(beeps.llamadas, ['repeticion']);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(beeps.llamadas, ['repeticion', 'repeticion']);
+    expect(beeps.llamadas, isNot(contains('aviso')));
+  });
+
+  testWidgets(
+    'el aviso no suena al iniciar aunque intervalo y conteo coincidan',
+    (tester) async {
+      final beeps = _BeepSpy();
+      await _armarPlayer(
+        tester,
+        rutina: _repeticiones(),
+        beeps: beeps,
+        intervalo: 3,
+        conteo: 3,
+      );
+
+      expect(beeps.llamadas, isEmpty);
+    },
+  );
+
+  testWidgets('el aviso sigue sonando en rutinas de duracion', (tester) async {
+    final beeps = _BeepSpy();
+    await _armarPlayer(
+      tester,
+      rutina: Rutina(id: 'r', nombre: 'Plancha', duracion: 10, repeticiones: 0),
+      beeps: beeps,
+      conteo: 3,
+    );
+
+    await tester.pump(const Duration(seconds: 7));
     expect(beeps.llamadas, ['aviso']);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(beeps.llamadas, ['aviso', 'fin']);
   });
 }
