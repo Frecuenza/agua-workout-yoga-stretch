@@ -23,9 +23,17 @@ class WorkoutListScreen extends StatelessWidget {
           if (workouts.isEmpty) {
             return const Center(child: Text('No hay workouts. ¡Crea uno!'));
           }
-          return ListView.builder(
+          return ReorderableListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: workouts.length,
+            buildDefaultDragHandles: false,
+            onReorder: (oldIndex, newIndex) {
+              if (newIndex > oldIndex) newIndex -= 1;
+              final nuevoOrden = workouts.map((w) => w.id).toList();
+              final id = nuevoOrden.removeAt(oldIndex);
+              nuevoOrden.insert(newIndex, id);
+              service.reorderWorkouts(nuevoOrden);
+            },
             itemBuilder: (context, index) {
               final w = workouts[index];
               return Dismissible(
@@ -71,12 +79,27 @@ class WorkoutListScreen extends StatelessWidget {
                 child: Card(
                   margin: const EdgeInsets.only(bottom: 16),
                   child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: ColoresTema.bordePanel(context),
-                      child: Icon(
-                        Icons.fitness_center,
-                        color: ColoresTema.textoSecundario(context),
-                      ),
+                    leading: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.only(right: 8),
+                            child: Icon(
+                              Icons.drag_indicator,
+                              color: Color(0xFF8B7355),
+                            ),
+                          ),
+                        ),
+                        CircleAvatar(
+                          backgroundColor: ColoresTema.bordePanel(context),
+                          child: Icon(
+                            Icons.fitness_center,
+                            color: ColoresTema.textoSecundario(context),
+                          ),
+                        ),
+                      ],
                     ),
                     title: Text(w.nombre),
                     subtitle: Text(

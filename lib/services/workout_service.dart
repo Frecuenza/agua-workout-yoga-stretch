@@ -57,6 +57,23 @@ class WorkoutService with ChangeNotifier {
     notifyListeners();
   }
 
+  // Reordena los workouts según el orden de IDs dado (arrastrar y soltar).
+  // Los workouts no incluidos en orderedIds conservan su posición.
+  Future<void> reorderWorkouts(List<String> orderedIds) async {
+    final porId = {for (final w in _workouts) w.id: w};
+    final reordenados = <Workout>[];
+    for (final id in orderedIds) {
+      final w = porId[id];
+      if (w != null) reordenados.add(w);
+    }
+    int i = 0;
+    _workouts = _workouts
+        .map((w) => orderedIds.contains(w.id) ? reordenados[i++] : w)
+        .toList();
+    await _save();
+    notifyListeners();
+  }
+
   Workout? getWorkout(String id) {
     try {
       return _workouts.firstWhere((w) => w.id == id);

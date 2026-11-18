@@ -14,6 +14,12 @@ import '../services/config_service.dart';
 import '../services/tts_service.dart';
 import '../widgets/imagen_remota.dart';
 
+/// Tirador superior del panel del reproductor. Se expone para poder ubicarlo
+/// en tests de gestos (y saber desde dónde se permite ocultar el panel).
+final GlobalKey panelHandleKey = GlobalKey(
+  debugLabel: 'workout_player_panel_handle',
+);
+
 class WorkoutPlayerScreen extends StatefulWidget {
   final Workout workout;
 
@@ -45,14 +51,32 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   /// hacia abajo para dejar solo la imagen. Se restaura deslizando hacia arriba.
   bool _panelOculto = false;
 
-  /// Se mide el recorrido del dedo, no la velocidad final: así funciona también
-  /// un deslizamiento lento. Positivo = hacia abajo.
+  /// Solo se oculta al arrastrar hacia abajo desde la "rayita" superior del
+  /// panel; arrastrar desde la imagen no esconde el panel por accidente.
+  /// Se mide el recorrido del dedo, no la velocidad final.
   double _arrastre = 0;
-  static const double _umbralArrastre = 32;
+  bool _arrastreValido = false;
+  static const double _umbralArrastre = 48;
 
-  void _iniciarArrastre(PointerDownEvent event) => _arrastre = 0;
+  void _iniciarArrastre(PointerDownEvent event) {
+    _arrastre = 0;
+    if (_panelOculto) {
+      // Ya oculto: cualquier arrastre hacia arriba lo restaura.
+      _arrastreValido = true;
+      return;
+    }
+    final box = panelHandleKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      _arrastreValido = false;
+      return;
+    }
+    // Un pequeño margen hace cómodo agarrar la rayita sin ser demasiado sensible.
+    final zona = (box.localToGlobal(Offset.zero) & box.size).inflate(12);
+    _arrastreValido = zona.contains(event.position);
+  }
 
   void _actualizarArrastre(PointerMoveEvent event) {
+    if (!_arrastreValido) return;
     _arrastre += event.delta.dy;
     if (_arrastre >= _umbralArrastre && !_panelOculto) {
       _arrastre = 0;
@@ -974,18 +998,22 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Center(
-                                  child: GestureDetector(
-                                    child: Container(
-                                      width: 48,
-                                      height: 20,
-                                      alignment: Alignment.center,
+                                  child: Semantics(
+                                    label: 'Ocultar panel',
+                                    child: GestureDetector(
+                                      key: panelHandleKey,
                                       child: Container(
-                                        width: 44,
-                                        height: 4,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white38,
-                                          borderRadius: BorderRadius.circular(
-                                            2,
+                                        width: 48,
+                                        height: 20,
+                                        alignment: Alignment.center,
+                                        child: Container(
+                                          width: 44,
+                                          height: 4,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white38,
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
                                           ),
                                         ),
                                       ),
