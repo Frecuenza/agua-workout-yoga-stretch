@@ -9,6 +9,8 @@ import '../services/workout_service.dart';
 import '../utils/colores_tema.dart';
 import '../widgets/imagen_remota.dart';
 
+enum _FiltroRutinas { sinAsignar, asignadasAOtros, todas }
+
 class WorkoutFormScreen extends StatefulWidget {
   final Workout? workout;
   const WorkoutFormScreen({super.key, this.workout});
@@ -23,6 +25,11 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
   late final TextEditingController _descripcionController;
   late List<String> _rutinaIds;
   bool _editandoDescripcion = false;
+
+  final TextEditingController _buscarRutinaController = TextEditingController();
+  _FiltroRutinas _filtroRutinas = _FiltroRutinas.sinAsignar;
+  final Set<String> _seleccionRutinas = <String>{};
+  int _limiteRutinas = 10;
 
   @override
   void initState() {
@@ -42,6 +49,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
   void dispose() {
     _nombreController.dispose();
     _descripcionController.dispose();
+    _buscarRutinaController.dispose();
     super.dispose();
   }
 
@@ -77,6 +85,175 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
     });
   }
 
+  /// Diálogo para agregar rutinas sin listarlas todas en el formulario.
+  /// Incluye búsqueda, filtro por asignación y paginación de 10 en 10.
+  void _abrirDialogoAgregarRutinas() {
+    final rutinas = context.read<RutinaService>().rutinas;
+    final workoutService = context.read<WorkoutService>();
+    final idActual = widget.workout?.id;
+    final disponibles = rutinas
+        .where((r) => !_rutinaIds.contains(r.id))
+        .toList(growable: false);
+
+    bool sinAsignar(Rutina r) =>
+        !workoutService.workouts.any((w) => w.rutinaIds.contains(r.id));
+    bool asignadaAOtros(Rutina r) => workoutService.workouts.any(
+      (w) => w.id != idActual && w.rutinaIds.contains(r.id),
+    );
+
+    _buscarRutinaController.clear();
+    _seleccionRutinas.clear();
+    _filtroRutinas = _FiltroRutinas.sinAsignar;
+    _limiteRutinas = 10;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            final texto = _buscarRutinaController.text.trim().toLowerCase();
+            final filtradas = disponibles.where((r) {
+              final coincide =
+                  texto.isEmpty || r.nombre.toLowerCase().contains(texto);
+              if (!coincide) return false;
+              return switch (_filtroRutinas) {
+                _FiltroRutinas.sinAsignar => sinAsignar(r),
+                _FiltroRutinas.asignadasAOtros => asignadaAOtros(r),
+                _FiltroRutinas.todas => true,
+              };
+            }).toList();
+            final visibles = filtradas.take(_limiteRutinas).toList();
+            final restantes = filtradas.length - visibles.length;
+
+            void cambiarFiltro(_FiltroRutinas filtro) {
+              setStateDialog(() {
+                _filtroRutinas = filtro;
+                _limiteRutinas = 10;
+              });
+            }
+
+            return AlertDialog(
+              title: const Text('Agregar rutinas'),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: 480,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: _buscarRutinaController,
+                      decoration: const InputDecoration(
+                        labelText: 'Buscar rutina',
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (_) =>
+                          setStateDialog(() => _limiteRutinas = 10),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Sin asignar'),
+                          selected: _filtroRutinas == _FiltroRutinas.sinAsignar,
+                          onSelected: (_) =>
+                              cambiarFiltro(_FiltroRutinas.sinAsignar),
+                        ),
+                        ChoiceChip(
+                          label: const Text('En otros workouts'),
+                          selected:
+                              _filtroRutinas == _FiltroRutinas.asignadasAOtros,
+                          onSelected: (_) =>
+                              cambiarFiltro(_FiltroRutinas.asignadasAOtros),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Todas'),
+                          selected: _filtroRutinas == _FiltroRutinas.todas,
+                          onSelected: (_) =>
+                              cambiarFiltro(_FiltroRutinas.todas),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: visibles.isEmpty
+                          ? const Center(
+                              child: Text('No hay rutinas para mostrar.'),
+                            )
+                          : ListView.builder(
+                              itemCount: visibles.length,
+                              itemBuilder: (context, index) {
+                                final r = visibles[index];
+                                final enOtros = asignadaAOtros(r);
+                                final detalle = [
+                                  _subtitulo(r),
+                                  if (enOtros) 'En otros workouts',
+                                ].where((s) => s.isNotEmpty).join(' · ');
+                                return CheckboxListTile(
+                                  value: _seleccionRutinas.contains(r.id),
+                                  onChanged: (value) => setStateDialog(() {
+                                    if (value == true) {
+                                      _seleccionRutinas.add(r.id);
+                                    } else {
+                                      _seleccionRutinas.remove(r.id);
+                                    }
+                                  }),
+                                  secondary: _miniatura(r),
+                                  title: Text(
+                                    r.nombre,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: detalle.isEmpty
+                                      ? null
+                                      : Text(
+                                          detalle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                );
+                              },
+                            ),
+                    ),
+                    if (restantes > 0)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () =>
+                              setStateDialog(() => _limiteRutinas += 10),
+                          child: Text('Cargar más ($restantes restantes)'),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: _seleccionRutinas.isEmpty
+                      ? null
+                      : () {
+                          setState(() {
+                            for (final id in _seleccionRutinas) {
+                              if (!_rutinaIds.contains(id)) _rutinaIds.add(id);
+                            }
+                          });
+                          Navigator.pop(dialogContext);
+                        },
+                  child: Text('Agregar (${_seleccionRutinas.length})'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _miniatura(Rutina r) {
     if (r.fotoPath == null || r.fotoPath!.isEmpty) {
       return Icon(
@@ -110,9 +287,6 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
     final seleccionadas = _rutinaIds
         .where((id) => porId.containsKey(id))
         .map((id) => porId[id]!)
-        .toList();
-    final disponibles = rutinas
-        .where((r) => !_rutinaIds.contains(r.id))
         .toList();
     return Scaffold(
       appBar: AppBar(
@@ -374,39 +548,43 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 24, bottom: 8),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Agregar rutinas',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: ColoresTema.acento(context),
+                        ),
+                      ),
+                      const Spacer(),
+                      FilledButton.tonalIcon(
+                        onPressed: rutinas.isEmpty
+                            ? null
+                            : _abrirDialogoAgregarRutinas,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Agregar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'Agregar rutinas',
+                    rutinas.isEmpty
+                        ? 'No hay rutinas. Crea algunas primero.'
+                        : 'Por defecto se muestran las rutinas que no están '
+                              'en ningún workout. Buscá o cambiá el filtro para '
+                              'ver el resto.',
                     style: TextStyle(
-                      fontSize: 16,
-                      color: ColoresTema.acento(context),
+                      fontSize: 12,
+                      color: ColoresTema.textoSecundario(context),
                     ),
                   ),
                 ),
               ),
-              if (rutinas.isEmpty)
-                const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Text('No hay rutinas. Crea algunas primero.'),
-                  ),
-                )
-              else
-                SliverList.builder(
-                  itemCount: disponibles.length,
-                  itemBuilder: (context, index) {
-                    final r = disponibles[index];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: CheckboxListTile(
-                        value: false,
-                        onChanged: (_) => _toggleRutina(r.id, true),
-                        secondary: _miniatura(r),
-                        title: Text(r.nombre),
-                        subtitle: Text(_subtitulo(r)),
-                      ),
-                    );
-                  },
-                ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 32),
