@@ -12,6 +12,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required List<Rutina> rutinas,
   List<Workout> workouts = const [],
+  Workout? workout,
 }) async {
   await tester.binding.setSurfaceSize(const Size(1000, 4000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -34,11 +35,24 @@ Future<void> _pump(
         ChangeNotifierProvider.value(value: rutinaService),
         ChangeNotifierProvider.value(value: workoutService),
       ],
-      child: const MaterialApp(home: WorkoutFormScreen()),
+      child: MaterialApp(home: WorkoutFormScreen(workout: workout)),
     ),
   );
   await tester.pump();
 }
+
+Finder _pantalla() => find.ancestor(
+  of: find.text('Solo sin asignar'),
+  matching: find.byType(Scaffold),
+);
+
+Finder _campoBusqueda() => find.byWidgetPredicate(
+  (widget) =>
+      widget is TextField && widget.decoration?.labelText == 'Buscar rutina',
+);
+
+Finder _rutina(String nombre) =>
+    find.descendant(of: _pantalla(), matching: find.text(nombre));
 
 List<Rutina> _rutinasBase() => [
   Rutina(id: 'libre', nombre: 'Rutina libre', duracion: 30, repeticiones: 0),
@@ -60,9 +74,8 @@ void main() {
     expect(find.text('Rutina ocupada'), findsNothing);
   });
 
-  testWidgets('el diálogo muestra por defecto solo rutinas sin asignar', (
-    tester,
-  ) async {
+  testWidgets('la pantalla completa muestra por defecto solo rutinas sin '
+      'asignar', (tester) async {
     await _pump(
       tester,
       rutinas: _rutinasBase(),
@@ -78,12 +91,53 @@ void main() {
     await tester.tap(find.text('Agregar'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('Rutina libre'), findsOneWidget);
-    expect(find.text('Rutina ocupada'), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SwitchListTile), findsOneWidget);
+    expect(find.text('Solo sin asignar'), findsOneWidget);
+    expect(find.text('En otros workouts'), findsNothing);
+    expect(_campoBusqueda(), findsOneWidget);
+    expect(_rutina('Rutina libre'), findsOneWidget);
+    expect(_rutina('Rutina ocupada'), findsNothing);
   });
 
-  testWidgets('buscar, filtrar y seleccionar agrega la rutina al workout', (
+  testWidgets('al desmarcar el switch se muestran todas salvo las ya '
+      'agregadas al workout actual', (tester) async {
+    await _pump(
+      tester,
+      rutinas: _rutinasBase(),
+      workouts: [
+        Workout(
+          id: 'actual',
+          nombre: 'Workout actual',
+          rutinaIds: const ['libre'],
+        ),
+        Workout(
+          id: 'otro',
+          nombre: 'Otro workout',
+          rutinaIds: const ['ocupada'],
+        ),
+      ],
+      workout: Workout(
+        id: 'actual',
+        nombre: 'Workout actual',
+        rutinaIds: const ['libre'],
+      ),
+    );
+
+    await tester.tap(find.text('Agregar'));
+    await tester.pumpAndSettle();
+
+    expect(_rutina('Rutina libre'), findsNothing);
+    expect(_rutina('Rutina ocupada'), findsNothing);
+
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(_rutina('Rutina libre'), findsNothing);
+    expect(_rutina('Rutina ocupada'), findsOneWidget);
+  });
+
+  testWidgets('buscar y seleccionar agrega la rutina al workout', (
     tester,
   ) async {
     await _pump(
@@ -101,33 +155,29 @@ void main() {
     await tester.tap(find.text('Agregar'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('En otros workouts'));
+    await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
 
-    final campoBusqueda = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(campoBusqueda, 'ocupada');
+    await tester.enterText(_campoBusqueda(), 'ocupada');
     await tester.pumpAndSettle();
-    expect(find.text('Rutina ocupada'), findsOneWidget);
-    expect(find.text('Rutina libre'), findsNothing);
+    expect(_rutina('Rutina ocupada'), findsOneWidget);
+    expect(_rutina('Rutina libre'), findsNothing);
 
-    await tester.enterText(campoBusqueda, '');
+    await tester.enterText(_campoBusqueda(), '');
     await tester.pumpAndSettle();
-    expect(find.text('Rutina ocupada'), findsOneWidget);
-    expect(find.text('Rutina libre'), findsNothing);
+    expect(_rutina('Rutina ocupada'), findsOneWidget);
+    expect(_rutina('Rutina libre'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(CheckboxListTile, 'Rutina ocupada'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agregar (1)'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
     expect(find.text('Rutina ocupada'), findsOneWidget);
   });
 
-  testWidgets('el diálogo pagina de a 10 rutinas', (tester) async {
+  testWidgets('la pantalla pagina de a 10 rutinas', (tester) async {
     final rutinas = List<Rutina>.generate(
       12,
       (i) => Rutina(
@@ -143,8 +193,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cargar más (2 restantes)'), findsOneWidget);
-    expect(find.text('Rutina 11'), findsOneWidget);
-    expect(find.text('Rutina 01'), findsNothing);
+    expect(_rutina('Rutina 11'), findsOneWidget);
+    expect(_rutina('Rutina 01'), findsNothing);
 
     await tester.tap(find.text('Cargar más (2 restantes)'));
     await tester.pumpAndSettle();
@@ -154,10 +204,10 @@ void main() {
       matching: find.byType(Scrollable),
     );
     await tester.scrollUntilVisible(
-      find.text('Rutina 01'),
+      _rutina('Rutina 01'),
       120,
       scrollable: lista,
     );
-    expect(find.text('Rutina 01'), findsOneWidget);
+    expect(_rutina('Rutina 01'), findsOneWidget);
   });
 }
