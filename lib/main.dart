@@ -6,6 +6,7 @@ import 'services/workout_service.dart';
 import 'services/theme_service.dart';
 import 'services/config_service.dart';
 import 'services/tts_service.dart';
+import 'services/wake_lock_service.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
@@ -30,6 +31,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider.value(value: config),
         Provider<TtsService>.value(value: tts),
+        Provider<WakeLockService>.value(value: MethodChannelWakeLockService()),
       ],
       child: const MyApp(),
     ),

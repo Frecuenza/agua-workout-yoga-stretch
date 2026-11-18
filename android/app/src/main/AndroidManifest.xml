@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Fotos remotas (proxy/wsrv.nl) y reproducción de sonidos por red. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Mantiene la CPU activa durante el workout con la pantalla apagada.
+         Permiso "normal": no requiere solicitud en runtime ni declaración
+         adicional para Google Play. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="Workout App"
         android:name="${applicationName}"

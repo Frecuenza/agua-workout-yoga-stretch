@@ -13,6 +13,7 @@ import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../services/config_service.dart';
 import '../services/tts_service.dart';
+import '../services/wake_lock_service.dart';
 import '../widgets/imagen_remota.dart';
 
 /// Tirador superior del panel del reproductor. Se expone para poder ubicarlo
@@ -27,7 +28,15 @@ class WorkoutPlayerScreen extends StatefulWidget {
   /// Inyectable en tests para verificar los pitidos sin reproducir audio.
   final BeepService? beeps;
 
-  const WorkoutPlayerScreen({super.key, required this.workout, this.beeps});
+  /// Inyectable en tests para verificar el wake lock sin canal nativo.
+  final WakeLockService? wakeLock;
+
+  const WorkoutPlayerScreen({
+    super.key,
+    required this.workout,
+    this.beeps,
+    this.wakeLock,
+  });
 
   @override
   State<WorkoutPlayerScreen> createState() => _WorkoutPlayerScreenState();
@@ -39,6 +48,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   late final WorkoutService _workoutService;
   late final TtsService _tts;
   late final BeepService _beeps;
+  late final WakeLockService _wakeLock;
   late final int _intervaloRepeticiones;
   late final int _segundosConteo;
   late final bool _leerInstrucciones;
@@ -104,6 +114,16 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   /// perder el tiempo restante (a diferencia del switch Auto/Pause).
   bool _pausado = false;
 
+  /// Los tests y pantallas aisladas pueden no proveer el servicio; en ese caso
+  /// se usa un no-op para no depender del canal nativo.
+  WakeLockService _wakeLockDelContexto() {
+    try {
+      return context.read<WakeLockService>();
+    } catch (_) {
+      return const NoOpWakeLockService();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +131,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _tts = context.read<TtsService>();
     _workoutService = context.read<WorkoutService>();
     _beeps = widget.beeps ?? BeepService();
+    _wakeLock = widget.wakeLock ?? _wakeLockDelContexto();
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
         .map((id) => service.getRutina(id))
@@ -147,6 +168,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _descansoTimer?.cancel();
     _tts.detener();
     _beeps.dispose();
+    unawaited(_wakeLock.liberar());
     super.dispose();
   }
 
@@ -263,6 +285,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _esperandoVoz = false;
       _inicioConfirmado = false;
     });
+    unawaited(_wakeLock.adquirir());
     _workoutService.limpiarProgreso(widget.workout.id);
 
     if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
@@ -360,6 +383,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _terminado = false;
       _esperandoVoz = false;
     });
+    unawaited(_wakeLock.adquirir());
     _reanudarPasoActual();
   }
 
@@ -490,6 +514,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _timer?.cancel();
     _descansoTimer?.cancel();
     _tts.detener();
+    await _wakeLock.liberar();
     await _guardarProgreso();
     if (mounted) Navigator.of(context).pop();
   }
@@ -502,8 +527,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _descansoTimer?.cancel();
       _timer = null;
       _descansoTimer = null;
+      unawaited(_wakeLock.liberar());
       return;
     }
+    unawaited(_wakeLock.adquirir());
     if (_enDescanso) {
       _iniciarDescansoTimer(avisarAlIniciar: false);
     } else {
@@ -719,6 +746,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       }
     } else {
       _tts.detener();
+      unawaited(_wakeLock.liberar());
       _workoutService.limpiarProgreso(widget.workout.id);
       setState(() => _terminado = true);
     }

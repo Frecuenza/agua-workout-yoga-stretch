@@ -222,6 +222,36 @@ El proxy por defecto es `https://wsrv.nl/?url=` y se configura en `lib/utils/ima
 
 Si vas a montar tu propio proxy, necesitás HTTPS, una lista blanca de hosts permitidos (para evitar abusos tipo SSRF), límite de tráfico y caché. El CSV de ejemplo usa imágenes de Wikimedia; también podés descargarlas y ponerlas como recursos locales para no depender de ningún proxy.
 
+## Android: pantalla apagada, segundo plano y permisos
+
+El reproductor adquiere un **wake lock parcial** (`PowerManager.PARTIAL_WAKE_LOCK`)
+mientras el workout está en curso. Eso mantiene la CPU activa para que los
+temporizadores y los pitidos sigan funcionando **con la pantalla apagada** o con
+la app en segundo plano, sin obligar a mantener la pantalla encendida. Se libera
+al pausar, al salir, al terminar el workout o al destruir la actividad.
+
+Se implementa con un `MethodChannel` (`com.example.yoga_app/wakelock`) registrado
+en `MainActivity.kt`, con un servicio `NoOp` en Web/tests. Permisos declarados
+en `android/app/src/main/AndroidManifest.xml`:
+
+| Permiso | Motivo |
+| --- | --- |
+| `android.permission.INTERNET` | Cargar fotos remotas y el proxy de imágenes en builds release. |
+| `android.permission.WAKE_LOCK` | Mantener la cuenta activa con la pantalla apagada. Es un permiso *normal*: no se solicita en runtime. |
+
+**No se declaran permisos de almacenamiento** (`READ_EXTERNAL_STORAGE`,
+`WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`). La importación de CSV usa
+el *Storage Access Framework* de `file_picker`, que no requiere permisos de
+archivos y es lo que Google Play recomienda. Tampoco se pide
+`POST_NOTIFICATIONS`: la app no muestra notificaciones.
+
+Antes de publicar en Google Play también hay que:
+
+1. Reemplazar el `applicationId` `com.example.yoga_app` por un identificador propio.
+2. Configurar un *signing config* de release con una clave de upload real (hoy se
+   reutiliza la clave de debug, que Play no acepta).
+3. Generar un AAB (`flutter build appbundle`) y completar la ficha de la tienda.
+
 ## Dependencias principales
 
 - `provider` — manejo de estado (`ChangeNotifier` + `Consumer`).
@@ -230,7 +260,6 @@ Si vas a montar tu propio proxy, necesitás HTTPS, una lista blanca de hosts per
 - `flutter_tts` — lectura en voz alta del sistema.
 - `audioplayers` — pitidos de aviso y fin generados como WAV en código.
 - `file_picker` — selección de archivos CSV en Web y Android.
-- `image_picker` / `path_provider` — soporte para imágenes (la UI actual usa URL).
 
 ## Comandos útiles
 
