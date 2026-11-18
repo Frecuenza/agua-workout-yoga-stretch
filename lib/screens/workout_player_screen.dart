@@ -1054,7 +1054,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                         ),
                         const SizedBox(width: 8),
                         const Text(
-                          'Auto',
+                          'Auto/Pause',
                           style: TextStyle(color: Colors.white70),
                         ),
                         const Spacer(),
