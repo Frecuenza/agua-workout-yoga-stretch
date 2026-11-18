@@ -300,6 +300,19 @@ class SettingsScreen extends StatelessWidget {
           ),
           Consumer<ConfigService>(
             builder: (context, config, _) {
+              return SwitchListTile(
+                secondary: const Icon(Icons.volume_up),
+                title: const Text('Leer instrucciones'),
+                subtitle: const Text(
+                  'Lee cada paso y su duración o repeticiones al iniciarlo',
+                ),
+                value: config.leerInstrucciones,
+                onChanged: (value) => config.setLeerInstrucciones(value),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
               return ListTile(
                 leading: const Icon(Icons.speed),
                 title: const Text('Velocidad de la voz'),
@@ -309,19 +322,6 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarVelocidadVoz(context, config),
-              );
-            },
-          ),
-          Consumer<ConfigService>(
-            builder: (context, config, _) {
-              return SwitchListTile(
-                secondary: const Icon(Icons.volume_up),
-                title: const Text('Leer instrucciones'),
-                subtitle: const Text(
-                  'Lee cada paso y su duración o repeticiones al iniciarlo',
-                ),
-                value: config.leerInstrucciones,
-                onChanged: (value) => config.setLeerInstrucciones(value),
               );
             },
           ),
