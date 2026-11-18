@@ -8,6 +8,7 @@ class CsvImportResult {
   int creadas = 0;
   int actualizadas = 0;
   int omitidas = 0;
+  int rutinasEliminadas = 0;
   int vinculaciones = 0;
   int workoutsCreados = 0;
   final List<String> errores = [];
@@ -44,16 +45,17 @@ class CsvImportService {
   CsvImportService(this._rutinas, this._workouts);
 
   static const String formato =
-      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones';
+      'nombre,duracion (seg),repeticiones,foto,descripcion,workout,instrucciones';
 
   static const Map<String, String> _alias = {
     'nombre': 'nombre',
     'rutina': 'nombre',
     'name': 'nombre',
     'duracion': 'duracion',
+    'duracion(seg)': 'duracion',
+    'duracionseg': 'duracion',
     'duration': 'duracion',
-    'unidad': 'unidad',
-    'unit': 'unidad',
+    'duration(seg)': 'duracion',
     'repeticiones': 'repeticiones',
     'reps': 'repeticiones',
     'foto': 'foto',
@@ -74,12 +76,11 @@ class CsvImportService {
   static const Map<String, int> _posiciones = {
     'nombre': 0,
     'duracion': 1,
-    'unidad': 2,
-    'repeticiones': 3,
-    'foto': 4,
-    'descripcion': 5,
-    'workout': 6,
-    'instrucciones': 7,
+    'repeticiones': 2,
+    'foto': 3,
+    'descripcion': 4,
+    'workout': 5,
+    'instrucciones': 6,
   };
 
   /// Parser CSV simple con soporte de comillas dobles y saltos de línea dentro
@@ -283,17 +284,8 @@ class CsvImportService {
           );
           continue;
         }
-        final unidad = normalizarClave(celda(fila, 'unidad'));
-        // Por compatibilidad se acepta la columna "unidad": si dice min,
-        // se convierte a segundos porque la app solo trabaja con segundos.
-        final enMinutos =
-            unidad == 'min' ||
-            unidad == 'minutos' ||
-            unidad == 'm' ||
-            unidad == 'mins' ||
-            unidad == 'minute' ||
-            unidad == 'minutes';
-        duracionSegundos = enMinutos ? duracion * 60 : duracion;
+        // La duración siempre se expresa en segundos.
+        duracionSegundos = duracion;
         // Una rutina usa duración O repeticiones, nunca ambas.
         repeticiones = duracionSegundos > 0 ? 0 : reps;
       }
@@ -324,10 +316,23 @@ class CsvImportService {
   Future<CsvImportResult> importar(
     String contenido, {
     required bool actualizarExistentes,
+    bool borrarExistentes = false,
   }) async {
+    // En Android la carga inicial usa un canal nativo y puede terminar después
+    // del export: esperarla evita que sobrescriba lo recién importado.
+    await _rutinas.ready;
+    await _workouts.ready;
+
     final resultado = CsvImportResult();
     final filas = _leerFilas(contenido, resultado.errores);
     if (filas.isEmpty) return resultado;
+
+    if (borrarExistentes) {
+      final ids = _rutinas.rutinas.map((r) => r.id).toList();
+      await _workouts.removeRutinasEverywhere(ids);
+      await _rutinas.deleteRutinas(ids);
+      resultado.rutinasEliminadas = ids.length;
+    }
 
     final porNombre = {
       for (final r in _rutinas.rutinas) normalizarNombre(r.nombre): r,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'rutina_list_screen.dart';
 import 'workout_list_screen.dart';
 import 'settings_screen.dart';
@@ -35,10 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.format_list_bulleted),
             label: 'Rutinas',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.settings),
-            label: 'Config.',
-          ),
+          NavigationDestination(icon: Icon(Icons.settings), label: 'Config.'),
         ],
       ),
     );

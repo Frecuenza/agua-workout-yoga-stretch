@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/rutina.dart';
 
 class RutinaService with ChangeNotifier {
@@ -9,8 +11,12 @@ class RutinaService with ChangeNotifier {
 
   List<Rutina> get rutinas => List.unmodifiable(_rutinas);
 
+  /// Carga inicial. Debe esperarse antes de cualquier escritura para que una
+  /// lectura lenta (típica en Android) no pise datos recién importados.
+  late final Future<void> ready;
+
   RutinaService() {
-    loadRutinas();
+    ready = loadRutinas();
   }
 
   Future<void> loadRutinas() async {
@@ -83,6 +89,15 @@ class RutinaService with ChangeNotifier {
 
   Future<void> deleteRutina(String id) async {
     _rutinas.removeWhere((r) => r.id == id);
+    await _save();
+    notifyListeners();
+  }
+
+  /// Elimina varias rutinas de una sola vez (borrado múltiple).
+  Future<void> deleteRutinas(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final conjunto = ids.toSet();
+    _rutinas.removeWhere((r) => conjunto.contains(r.id));
     await _save();
     notifyListeners();
   }

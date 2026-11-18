@@ -87,6 +87,63 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
     });
   }
 
+  Future<bool> _confirmarEliminar(
+    BuildContext context,
+    String titulo,
+    String mensaje,
+  ) async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(titulo),
+          content: Text(mensaje),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+    return confirmado ?? false;
+  }
+
+  Future<void> _eliminarRutina(
+    Rutina r,
+    RutinaService service,
+    WorkoutService workouts,
+  ) async {
+    await workouts.removeRutinaEverywhere(r.id);
+    await service.deleteRutina(r.id);
+  }
+
+  Future<void> _eliminarSeleccionadas(
+    RutinaService service,
+    WorkoutService workouts,
+  ) async {
+    final ids = _seleccionadas.toList();
+    if (ids.isEmpty) return;
+    final confirmado = await _confirmarEliminar(
+      context,
+      'Eliminar ${ids.length} ${ids.length == 1 ? 'rutina' : 'rutinas'}',
+      '¿Eliminar las rutinas seleccionadas? También se quitarán de todos '
+          'los workouts. Esta acción no se puede deshacer.',
+    );
+    if (!confirmado || !mounted) return;
+    await workouts.removeRutinasEverywhere(ids);
+    await service.deleteRutinas(ids);
+    _salirSeleccion();
+  }
+
   void _mostrarWorkoutsMulti(BuildContext context, WorkoutService ws) {
     final seleccionados = <String>{};
     showDialog(
@@ -365,101 +422,120 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                         },
                         itemBuilder: (context, index) {
                           final r = filtradas[index];
-                          return Card(
+                          return Dismissible(
                             key: ValueKey(r.id),
-                            margin: const EdgeInsets.only(bottom: 16),
-                            child: ListTile(
-                              leading: _modoSeleccion
-                                  ? Checkbox(
-                                      value: _seleccionadas.contains(r.id),
-                                      onChanged: (bool? value) =>
-                                          _toggleSeleccion(
-                                            r.id,
-                                            value ?? false,
-                                          ),
-                                    )
-                                  : Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        ReorderableDragStartListener(
-                                          index: index,
-                                          child: const Padding(
-                                            padding: EdgeInsets.only(right: 8),
-                                            child: Icon(
-                                              Icons.drag_indicator,
-                                              color: Color(0xFF8B7355),
+                            direction: _modoSeleccion
+                                ? DismissDirection.none
+                                : DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20),
+                              color: Theme.of(context).colorScheme.error,
+                              child: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
+                              ),
+                            ),
+                            confirmDismiss: (_) async {
+                              return _confirmarEliminar(
+                                context,
+                                'Eliminar rutina',
+                                '¿Eliminar "${r.nombre}"? También se quitará '
+                                    'de todos los workouts. Esta acción no se '
+                                    'puede deshacer.',
+                              );
+                            },
+                            onDismissed: (_) {
+                              _eliminarRutina(
+                                r,
+                                context.read<RutinaService>(),
+                                context.read<WorkoutService>(),
+                              );
+                            },
+                            child: Card(
+                              margin: const EdgeInsets.only(bottom: 16),
+                              child: ListTile(
+                                leading: _modoSeleccion
+                                    ? Checkbox(
+                                        value: _seleccionadas.contains(r.id),
+                                        onChanged: (bool? value) =>
+                                            _toggleSeleccion(
+                                              r.id,
+                                              value ?? false,
                                             ),
-                                          ),
-                                        ),
-                                        r.fotoPath != null &&
-                                                r.fotoPath!.isNotEmpty
-                                            ? ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                                child: ImagenRemota(
-                                                  url: r.fotoPath!,
-                                                  width: 48,
-                                                  height: 48,
-                                                  fallback: const Icon(
-                                                    Icons.broken_image,
-                                                    color: Color(0xFF8B7355),
-                                                  ),
-                                                ),
-                                              )
-                                            : const Icon(
-                                                Icons.fitness_center,
+                                      )
+                                    : Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          ReorderableDragStartListener(
+                                            index: index,
+                                            child: const Padding(
+                                              padding: EdgeInsets.only(
+                                                right: 8,
+                                              ),
+                                              child: Icon(
+                                                Icons.drag_indicator,
                                                 color: Color(0xFF8B7355),
                                               ),
-                                      ],
-                                    ),
-                              title: Text(r.nombre),
-                              subtitle: Text(
-                                [
-                                  if (r.duracion > 0) '${r.duracion} seg',
-                                  if (r.repeticiones > 0)
-                                    '${r.repeticiones} rep',
-                                ].join(' · '),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (!_modoSeleccion)
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.add_circle_outline,
+                                            ),
+                                          ),
+                                          r.fotoPath != null &&
+                                                  r.fotoPath!.isNotEmpty
+                                              ? ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  child: ImagenRemota(
+                                                    url: r.fotoPath!,
+                                                    width: 48,
+                                                    height: 48,
+                                                    fallback: const Icon(
+                                                      Icons.broken_image,
+                                                      color: Color(0xFF8B7355),
+                                                    ),
+                                                  ),
+                                                )
+                                              : const Icon(
+                                                  Icons.fitness_center,
+                                                  color: Color(0xFF8B7355),
+                                                ),
+                                        ],
                                       ),
-                                      tooltip: 'Agregar a workout',
-                                      onPressed: () => _mostrarWorkouts(
-                                        context,
-                                        r,
-                                        workoutService,
-                                      ),
-                                    ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete),
-                                    onPressed: () {
-                                      workoutService.removeRutinaEverywhere(
-                                        r.id,
-                                      );
-                                      service.deleteRutina(r.id);
-                                    },
-                                  ),
-                                ],
-                              ),
-                              onTap: _modoSeleccion
-                                  ? () => _toggleSeleccion(
-                                      r.id,
-                                      !_seleccionadas.contains(r.id),
-                                    )
-                                  : () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              RutinaFormScreen(rutina: r),
+                                title: Text(r.nombre),
+                                subtitle: Text(
+                                  [
+                                    if (r.duracion > 0) '${r.duracion} seg',
+                                    if (r.repeticiones > 0)
+                                      '${r.repeticiones} rep',
+                                  ].join(' · '),
+                                ),
+                                trailing: !_modoSeleccion
+                                    ? IconButton(
+                                        icon: const Icon(
+                                          Icons.add_circle_outline,
                                         ),
-                                      );
-                                    },
+                                        tooltip: 'Agregar a workout',
+                                        onPressed: () => _mostrarWorkouts(
+                                          context,
+                                          r,
+                                          workoutService,
+                                        ),
+                                      )
+                                    : null,
+                                onTap: _modoSeleccion
+                                    ? () => _toggleSeleccion(
+                                        r.id,
+                                        !_seleccionadas.contains(r.id),
+                                      )
+                                    : () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                RutinaFormScreen(rutina: r),
+                                          ),
+                                        );
+                                      },
+                              ),
                             ),
                           );
                         },
@@ -470,17 +546,36 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
         },
       ),
       floatingActionButton: _modoSeleccion
-          ? FloatingActionButton.extended(
-              backgroundColor: const Color(0xFF6B8E5A),
-              foregroundColor: Colors.white,
-              onPressed: _seleccionadas.isEmpty
-                  ? null
-                  : () => _mostrarWorkoutsMulti(
-                      context,
-                      context.read<WorkoutService>(),
-                    ),
-              icon: const Icon(Icons.playlist_add),
-              label: const Text('Agregar a workouts'),
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FloatingActionButton.extended(
+                  backgroundColor: const Color(0xFF6B8E5A),
+                  foregroundColor: Colors.white,
+                  onPressed: _seleccionadas.isEmpty
+                      ? null
+                      : () => _mostrarWorkoutsMulti(
+                          context,
+                          context.read<WorkoutService>(),
+                        ),
+                  icon: const Icon(Icons.playlist_add),
+                  label: const Text('Agregar a workouts'),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.extended(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Colors.white,
+                  onPressed: _seleccionadas.isEmpty
+                      ? null
+                      : () => _eliminarSeleccionadas(
+                          context.read<RutinaService>(),
+                          context.read<WorkoutService>(),
+                        ),
+                  icon: const Icon(Icons.delete),
+                  label: const Text('Eliminar rutinas'),
+                ),
+              ],
             )
           : FloatingActionButton(
               backgroundColor: const Color(0xFF6B8E5A),

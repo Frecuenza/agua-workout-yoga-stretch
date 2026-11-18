@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../services/workout_service.dart';
+import '../utils/colores_tema.dart';
 import 'workout_form_screen.dart';
 import 'workout_player_screen.dart';
 
@@ -19,62 +21,121 @@ class WorkoutListScreen extends StatelessWidget {
         builder: (context, service, child) {
           final workouts = service.workouts;
           if (workouts.isEmpty) {
-            return const Center(
-              child: Text('No hay workouts. ¡Crea uno!'),
-            );
+            return const Center(child: Text('No hay workouts. ¡Crea uno!'));
           }
-          return ListView.builder(
+          return ReorderableListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: workouts.length,
+            buildDefaultDragHandles: false,
+            onReorder: (oldIndex, newIndex) {
+              if (newIndex > oldIndex) newIndex -= 1;
+              final nuevoOrden = workouts.map((w) => w.id).toList();
+              final id = nuevoOrden.removeAt(oldIndex);
+              nuevoOrden.insert(newIndex, id);
+              service.reorderWorkouts(nuevoOrden);
+            },
             itemBuilder: (context, index) {
               final w = workouts[index];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 16),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFE8D5C4),
-                    child: Icon(Icons.fitness_center, color: Color(0xFF8B7355)),
-                  ),
-                  title: Text(w.nombre),
-                  subtitle: Text(
-                    '${w.rutinaIds.length} ${w.rutinaIds.length == 1 ? 'rutina' : 'rutinas'}'
-                    '${w.descripcion != null && w.descripcion!.isNotEmpty ? ' · ${w.descripcion}' : ''}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.play_circle_filled,
-                            color: Color(0xFF6B8E5A), size: 32),
-                        tooltip: 'Iniciar workout',
-                        onPressed: w.rutinaIds.isEmpty
-                            ? null
-                            : () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        WorkoutPlayerScreen(workout: w),
-                                  ),
-                                );
-                              },
+              return Dismissible(
+                key: ValueKey(w.id),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 20),
+                  color: Theme.of(context).colorScheme.error,
+                  child: const Icon(Icons.delete, color: Colors.white),
+                ),
+                confirmDismiss: (_) async {
+                  final confirmado = await showDialog<bool>(
+                    context: context,
+                    builder: (context) {
+                      return AlertDialog(
+                        title: const Text('Eliminar workout'),
+                        content: Text(
+                          '¿Eliminar "${w.nombre}"? Se quitará de la lista; '
+                          'las rutinas que contenía no se borrarán.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('Cancelar'),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .error,
+                            ),
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('Eliminar'),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                  return confirmado ?? false;
+                },
+                onDismissed: (_) => service.deleteWorkout(w.id),
+                child: Card(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  child: ListTile(
+                    leading: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.only(right: 8),
+                            child: Icon(
+                              Icons.drag_indicator,
+                              color: Color(0xFF8B7355),
+                            ),
+                          ),
+                        ),
+                        CircleAvatar(
+                          backgroundColor: ColoresTema.bordePanel(context),
+                          child: Icon(
+                            Icons.fitness_center,
+                            color: ColoresTema.textoSecundario(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                    title: Text(w.nombre),
+                    subtitle: Text(
+                      '${w.rutinaIds.length} ${w.rutinaIds.length == 1 ? 'rutina' : 'rutinas'}'
+                      '${w.descripcion != null && w.descripcion!.isNotEmpty ? ' · ${w.descripcion}' : ''}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(
+                        Icons.play_circle_filled,
+                        color: Color(0xFF6B8E5A),
+                        size: 32,
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.delete),
-                        onPressed: () => service.deleteWorkout(w.id),
-                      ),
-                    ],
+                      tooltip: 'Iniciar workout',
+                      onPressed: w.rutinaIds.isEmpty
+                          ? null
+                          : () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      WorkoutPlayerScreen(workout: w),
+                                ),
+                              );
+                            },
+                    ),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => WorkoutFormScreen(workout: w),
+                        ),
+                      );
+                    },
                   ),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => WorkoutFormScreen(workout: w),
-                      ),
-                    );
-                  },
                 ),
               );
             },

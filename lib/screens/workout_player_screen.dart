@@ -5,6 +5,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 
 import '../models/instruccion.dart';
+import '../models/progreso_workout.dart';
 import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../services/beep_service.dart';
@@ -14,16 +15,28 @@ import '../services/config_service.dart';
 import '../services/tts_service.dart';
 import '../widgets/imagen_remota.dart';
 
+/// Tirador superior del panel del reproductor. Se expone para poder ubicarlo
+/// en tests de gestos (y saber desde dónde se permite ocultar el panel).
+final GlobalKey panelHandleKey = GlobalKey(
+  debugLabel: 'workout_player_panel_handle',
+);
+
 class WorkoutPlayerScreen extends StatefulWidget {
   final Workout workout;
-  const WorkoutPlayerScreen({super.key, required this.workout});
+
+  /// Inyectable en tests para verificar los pitidos sin reproducir audio.
+  final BeepService? beeps;
+
+  const WorkoutPlayerScreen({super.key, required this.workout, this.beeps});
 
   @override
   State<WorkoutPlayerScreen> createState() => _WorkoutPlayerScreenState();
 }
 
-class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
+class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
+    with WidgetsBindingObserver {
   late final List<Rutina> _rutinas;
+  late final WorkoutService _workoutService;
   late final TtsService _tts;
   late final BeepService _beeps;
   late final int _intervaloRepeticiones;
@@ -36,6 +49,47 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   bool _esperandoVoz = false;
   bool _auto = true;
   bool _terminado = false;
+
+  /// El panel inferior (título, descripción, Auto/Pause…) se oculta deslizando
+  /// hacia abajo para dejar solo la imagen. Se restaura deslizando hacia arriba.
+  bool _panelOculto = false;
+
+  /// Solo se oculta al arrastrar hacia abajo desde la "rayita" superior del
+  /// panel; arrastrar desde la imagen no esconde el panel por accidente.
+  /// Se mide el recorrido del dedo, no la velocidad final.
+  double _arrastre = 0;
+  bool _arrastreValido = false;
+  static const double _umbralArrastre = 48;
+
+  void _iniciarArrastre(PointerDownEvent event) {
+    _arrastre = 0;
+    if (_panelOculto) {
+      // Ya oculto: cualquier arrastre hacia arriba lo restaura.
+      _arrastreValido = true;
+      return;
+    }
+    final box = panelHandleKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      _arrastreValido = false;
+      return;
+    }
+    // Un pequeño margen hace cómodo agarrar la rayita sin ser demasiado sensible.
+    final zona = (box.localToGlobal(Offset.zero) & box.size).inflate(12);
+    _arrastreValido = zona.contains(event.position);
+  }
+
+  void _actualizarArrastre(PointerMoveEvent event) {
+    if (!_arrastreValido) return;
+    _arrastre += event.delta.dy;
+    if (_arrastre >= _umbralArrastre && !_panelOculto) {
+      _arrastre = 0;
+      setState(() => _panelOculto = true);
+    } else if (_arrastre <= -_umbralArrastre && _panelOculto) {
+      _arrastre = 0;
+      setState(() => _panelOculto = false);
+    }
+  }
+
   Timer? _timer;
   int? _restante;
 
@@ -46,11 +100,17 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   Timer? _descansoTimer;
   bool _inicioConfirmado = false;
 
+  /// Pausa explícita de la preparación / los descansos. Congela el conteo sin
+  /// perder el tiempo restante (a diferencia del switch Auto/Pause).
+  bool _pausado = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tts = context.read<TtsService>();
-    _beeps = BeepService();
+    _workoutService = context.read<WorkoutService>();
+    _beeps = widget.beeps ?? BeepService();
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
         .map((id) => service.getRutina(id))
@@ -64,26 +124,39 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _segundosConteo = config.segundosConteo;
     _leerInstrucciones = config.leerInstrucciones;
 
-    if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
-      // Sin rutinas, o el workout ya tiene su descanso definido: arranca directo.
-      _inicioConfirmado = true;
-      _iniciarPreparacion();
-    } else {
-      // Primera vez que se juega este workout: se pregunta el descanso una sola vez.
+    final guardado = _workoutService.getProgreso(widget.workout.id);
+    if (guardado != null && _progresoEsValido(guardado)) {
+      // Hay avance anterior: el usuario elige entre reiniciar y continuar.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _mostrarDialogoDescanso(inicial: true);
+        if (mounted) _mostrarDialogoReanudar(guardado);
       });
+      return;
     }
+    if (guardado != null) {
+      // Progreso obsoleto (cambiaron las rutinas): se descarta.
+      _workoutService.limpiarProgreso(widget.workout.id);
+    }
+    _comenzarDesdeCero();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _instruccionToken++;
     _timer?.cancel();
     _descansoTimer?.cancel();
     _tts.detener();
     _beeps.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      // Si la app se cierra en segundo plano, el progreso tampoco se pierde.
+      _guardarProgreso();
+    }
   }
 
   Rutina? get _rutinaActual =>
@@ -171,6 +244,273 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     if (inicial) _iniciarPreparacion();
   }
 
+  /// Arranca (o reinicia) el workout desde el primer paso. Si el workout aún
+  /// no tiene descanso propio, se pregunta una sola vez antes de empezar.
+  void _comenzarDesdeCero() {
+    _timer?.cancel();
+    _descansoTimer?.cancel();
+    _tts.detener();
+    setState(() {
+      _indice = 0;
+      _instruccionIndice = 0;
+      _repeticionesHechas = 0;
+      _restante = null;
+      _enDescanso = false;
+      _preparando = false;
+      _descansoRestante = null;
+      _pausado = false;
+      _terminado = false;
+      _esperandoVoz = false;
+      _inicioConfirmado = false;
+    });
+    _workoutService.limpiarProgreso(widget.workout.id);
+
+    if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
+      setState(() => _inicioConfirmado = true);
+      _iniciarPreparacion();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _mostrarDialogoDescanso(inicial: true);
+    });
+  }
+
+  /// El progreso guardado solo se reutiliza si sigue correspondiendo a este
+  /// workout (mismas rutinas y mismo orden).
+  bool _progresoEsValido(ProgresoWorkout p) {
+    if (_rutinas.isEmpty ||
+        p.rutinaIds.length != widget.workout.rutinaIds.length) {
+      return false;
+    }
+    for (var i = 0; i < _rutinas.length; i++) {
+      if (p.rutinaIds[i] != widget.workout.rutinaIds[i]) return false;
+    }
+    if (p.indice < 0 || p.indice >= _rutinas.length) return false;
+    final r = _rutinas[p.indice];
+    if (r.tieneInstrucciones) {
+      if (p.instruccionIndice < 0 ||
+          p.instruccionIndice >= r.instrucciones.length) {
+        return false;
+      }
+    } else if (p.instruccionIndice != 0) {
+      return false;
+    }
+    if (p.repeticionesHechas < 0) return false;
+    if (p.enDescanso) {
+      if (p.descansoRestante == null ||
+          p.descansoRestante! < 0 ||
+          p.descansoRestante! > _descansoSegundos) {
+        return false;
+      }
+      if (!p.preparando && p.indice >= _rutinas.length - 1) return false;
+    }
+    return true;
+  }
+
+  void _mostrarDialogoReanudar(ProgresoWorkout progreso) {
+    final detalle = progreso.enDescanso
+        ? (progreso.preparando ? 'Preparación' : 'Descanso')
+        : '${progreso.indice + 1} de ${_rutinas.length}';
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Workout sin terminar'),
+          content: Text(
+            'Tienes un entrenamiento anterior de "${widget.workout.nombre}" '
+            '($detalle). ¿Querés reiniciarlo o continuar donde se quedó?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _comenzarDesdeCero();
+              },
+              child: const Text('Reiniciar el workout'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _restaurarProgreso(progreso);
+              },
+              child: const Text('Continuar donde se quedó anteriormente'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _restaurarProgreso(ProgresoWorkout p) {
+    _timer?.cancel();
+    _descansoTimer?.cancel();
+    _tts.detener();
+    setState(() {
+      _inicioConfirmado = true;
+      _indice = p.indice;
+      _instruccionIndice = p.instruccionIndice;
+      _repeticionesHechas = p.repeticionesHechas;
+      _restante = p.restante;
+      _enDescanso = p.enDescanso;
+      _preparando = p.preparando;
+      _descansoRestante = p.descansoRestante;
+      _pausado = p.pausado;
+      _auto = p.auto;
+      _terminado = false;
+      _esperandoVoz = false;
+    });
+    _reanudarPasoActual();
+  }
+
+  /// Sigue el paso guardado con el tiempo/repeticiones que faltaban, sin
+  /// releer la instrucción (salvo que se hubiera quedado esperando la voz).
+  void _reanudarPasoActual() {
+    final r = _rutinaActual;
+    if (r == null) {
+      _siguiente();
+      return;
+    }
+    if (_enDescanso) {
+      if (!_pausado) _iniciarDescansoTimer(avisarAlIniciar: false);
+      return;
+    }
+    if (_pausado) return;
+
+    final restante = _restante;
+    final instruccion = _instruccionActual;
+    if (instruccion != null) {
+      if (restante != null && restante > 0) {
+        if (instruccion.porTiempo) {
+          _configurarTiempo(
+            instruccion.duracionSegundos,
+            onFin: _siguienteInstruccion,
+            restante: restante,
+            avisarAlIniciar: false,
+          );
+        } else {
+          _configurarRepeticiones(
+            instruccion.repeticiones,
+            onFin: _siguienteInstruccion,
+            restante: restante,
+            hechas: _repeticionesHechas,
+          );
+        }
+        return;
+      }
+      _configurarInstruccion(instruccion);
+      return;
+    }
+    if (r.duracion > 0) {
+      _configurarTiempo(
+        r.duracion,
+        onFin: _siguiente,
+        restante: restante,
+        avisarAlIniciar: false,
+      );
+    } else if (r.repeticiones > 0) {
+      _configurarRepeticiones(
+        r.repeticiones,
+        onFin: _siguiente,
+        restante: restante,
+        hechas: _repeticionesHechas,
+      );
+    }
+  }
+
+  /// Solo vale la pena ofrecer "continuar" si el workout ya avanzó desde que
+  /// se inició (no si se salió antes de que corra el primer conteo).
+  bool get _hayAvance {
+    if (!_inicioConfirmado || _terminado) return false;
+    if (_indice > 0 || _instruccionIndice > 0 || _repeticionesHechas > 0) {
+      return true;
+    }
+    if (_enDescanso) {
+      return !_preparando ||
+          (_descansoRestante != null && _descansoRestante! < _descansoSegundos);
+    }
+    final restante = _restante;
+    if (restante == null) return false;
+    final instruccion = _instruccionActual;
+    if (instruccion != null) {
+      return instruccion.porTiempo
+          ? restante < instruccion.duracionSegundos
+          : restante < _intervaloRepeticiones;
+    }
+    final r = _rutinaActual;
+    if (r == null) return false;
+    if (r.duracion > 0) return restante < r.duracion;
+    if (r.repeticiones > 0) return restante < _intervaloRepeticiones;
+    return false;
+  }
+
+  Future<void> _guardarProgreso() async {
+    if (!mounted || !_hayAvance) return;
+    await _workoutService.guardarProgreso(
+      ProgresoWorkout(
+        workoutId: widget.workout.id,
+        rutinaIds: widget.workout.rutinaIds,
+        indice: _indice,
+        instruccionIndice: _instruccionIndice,
+        repeticionesHechas: _repeticionesHechas,
+        restante: _restante,
+        enDescanso: _enDescanso,
+        preparando: _preparando,
+        descansoRestante: _descansoRestante,
+        pausado: _pausado,
+        auto: _auto,
+      ),
+    );
+  }
+
+  Future<void> _confirmarSalida() async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Salir del workout'),
+          content: const Text(
+            '¿Salir ahora? Si habías avanzado, podrás continuar desde ahí '
+            'la próxima vez.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Salir'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmado != true || !mounted) return;
+    _timer?.cancel();
+    _descansoTimer?.cancel();
+    _tts.detener();
+    await _guardarProgreso();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  void _togglePausa() {
+    setState(() => _pausado = !_pausado);
+    if (_pausado) {
+      _tts.detener();
+      _timer?.cancel();
+      _descansoTimer?.cancel();
+      _timer = null;
+      _descansoTimer = null;
+      return;
+    }
+    if (_enDescanso) {
+      _iniciarDescansoTimer(avisarAlIniciar: false);
+    } else {
+      _reanudarPasoActual();
+    }
+  }
+
   void _iniciarPreparacion() {
     if (_rutinas.isEmpty || _descansoSegundos <= 0) {
       _configurarTimer();
@@ -183,7 +523,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   void _configurarTimer({bool reiniciar = false}) {
     _timer?.cancel();
     _timer = null;
-    if (!_inicioConfirmado || _enDescanso) return;
+    if (!_inicioConfirmado || _enDescanso || _pausado) return;
     if (_rutinas.isEmpty || _indice >= _rutinas.length) return;
     if (reiniciar) {
       _instruccionIndice = 0;
@@ -208,16 +548,23 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
   /// Cuenta regresiva compartida por instrucciones de tiempo y rutinas con
   /// duración. El aviso y el conteo grande usan [_segundosConteo].
-  void _configurarTiempo(int segundos, {required VoidCallback onFin}) {
+  void _configurarTiempo(
+    int segundos, {
+    required VoidCallback onFin,
+    int? restante,
+    bool avisarAlIniciar = true,
+  }) {
     _timer?.cancel();
     _timer = null;
-    _repeticionesHechas = 0;
     if (!_auto) {
       _restante = null;
       return;
     }
-    setState(() => _restante = segundos);
-    if (segundos <= _segundosConteo) _beeps.aviso();
+    final inicio = restante == null || restante <= 0
+        ? segundos
+        : (restante > segundos ? segundos : restante);
+    setState(() => _restante = inicio);
+    if (avisarAlIniciar && inicio <= _segundosConteo) _beeps.aviso();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _restante == null) return;
       if (_restante! <= 1) {
@@ -236,20 +583,34 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   }
 
   /// Avance de repeticiones compartido por instrucciones y rutinas configuradas
-  /// por repeticiones: un pitido por repetición y uno distinto al completar.
-  void _configurarRepeticiones(int total, {required VoidCallback onFin}) {
+  /// por repeticiones. Cada repetición se cuenta y suena cuando el conteo
+  /// regresivo **llega a 0**, al final de cada intervalo (incluida la primera).
+  /// La última usa el pitido final. El aviso de "segundos de conteo" no aplica
+  /// acá para no superponer sonidos.
+  void _configurarRepeticiones(
+    int total, {
+    required VoidCallback onFin,
+    int? restante,
+    int? hechas,
+  }) {
     _timer?.cancel();
     _timer = null;
-    _repeticionesHechas = 0;
     if (!_auto) {
       _restante = null;
       return;
     }
-    setState(() => _restante = _intervaloRepeticiones);
+    if (hechas != null) _repeticionesHechas = hechas;
+    setState(() {
+      _restante = restante == null || restante <= 0
+          ? _intervaloRepeticiones
+          : (restante > _intervaloRepeticiones
+                ? _intervaloRepeticiones
+                : restante);
+    });
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || _restante == null) return;
+      if (!mounted || _restante == null || _repeticionesHechas >= total) return;
       if (_restante! <= 1) {
-        _beeps.repeticion();
+        // El conteo terminó en 0: se suma y suena una repetición.
         final hechas = _repeticionesHechas + 1;
         if (hechas >= total) {
           _timer?.cancel();
@@ -258,7 +619,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
             _restante = 0;
           });
           _beeps.fin();
-          _timer = Timer(const Duration(milliseconds: 500), () {
+          _timer = Timer(const Duration(milliseconds: 700), () {
             if (mounted) onFin();
           });
         } else {
@@ -266,6 +627,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
             _repeticionesHechas = hechas;
             _restante = _intervaloRepeticiones;
           });
+          _beeps.repeticion();
         }
       } else {
         setState(() => _restante = _restante! - 1);
@@ -293,7 +655,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
     void iniciarConteo() {
       // Si el usuario avanzó mientras hablaba, este paso ya no es el actual.
-      if (!mounted || token != _instruccionToken) return;
+      if (!mounted || token != _instruccionToken || _pausado) return;
       setState(() => _esperandoVoz = false);
       if (instruccion.porTiempo) {
         _configurarTiempo(
@@ -357,6 +719,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       }
     } else {
       _tts.detener();
+      _workoutService.limpiarProgreso(widget.workout.id);
       setState(() => _terminado = true);
     }
   }
@@ -365,10 +728,21 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _descansoTimer?.cancel();
     setState(() {
       _enDescanso = true;
+      _pausado = false;
       _descansoRestante = _descansoSegundos;
     });
     _leerEnVozAlta();
-    if (_descansoSegundos <= _segundosConteo) _beeps.aviso();
+    _iniciarDescansoTimer(avisarAlIniciar: true);
+  }
+
+  /// Timer de preparación/descanso. Se separa del inicio para poder reanudarlo
+  /// desde el tiempo restante después de una pausa (o al continuar un workout).
+  void _iniciarDescansoTimer({required bool avisarAlIniciar}) {
+    _descansoTimer?.cancel();
+    if (_pausado || _descansoRestante == null) return;
+    if (avisarAlIniciar && _descansoRestante! <= _segundosConteo) {
+      _beeps.aviso();
+    }
     _descansoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _descansoRestante == null) return;
       if (_descansoRestante! <= 1) {
@@ -405,6 +779,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     setState(() {
       _enDescanso = false;
       _preparando = false;
+      _pausado = false;
       _descansoRestante = null;
       if (!eraPreparacion) {
         _indice++;
@@ -423,6 +798,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       _descansoTimer = null;
       setState(() {
         _enDescanso = false;
+        _pausado = false;
         _descansoRestante = null;
         _instruccionIndice = 0;
         _repeticionesHechas = 0;
@@ -459,6 +835,17 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // El botón de atrás del sistema también pasa por la confirmación de salida.
+    return PopScope(
+      canPop: _rutinas.isEmpty || _terminado || !_inicioConfirmado,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _confirmarSalida();
+      },
+      child: _construir(),
+    );
+  }
+
+  Widget _construir() {
     if (_rutinas.isEmpty) {
       return Scaffold(
         appBar: AppBar(
@@ -530,17 +917,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: () {
-                          _indice = 0;
-                          _instruccionIndice = 0;
-                          _repeticionesHechas = 0;
-                          _terminado = false;
-                          _enDescanso = false;
-                          _preparando = false;
-                          _descansoRestante = null;
-                          _iniciarPreparacion();
-                          setState(() {});
-                        },
+                        onPressed: _comenzarDesdeCero,
                         icon: const Icon(Icons.replay),
                         label: const Text('Repetir'),
                         style: OutlinedButton.styleFrom(
@@ -592,6 +969,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                   children: [
                     Row(
                       children: [
+                        IconButton(
+                          icon: const Icon(Icons.close, color: Colors.white),
+                          tooltip: 'Salir',
+                          onPressed: _confirmarSalida,
+                        ),
+                        const SizedBox(width: 4),
                         const Icon(
                           Icons.self_improvement,
                           size: 28,
@@ -704,29 +1087,40 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                       ),
                     ],
                     const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: _avanzar,
-                      icon: const Icon(Icons.skip_next),
-                      label: Text(_preparando ? 'Empezar' : 'Saltar descanso'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF6B8E5A),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 14,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _togglePausa,
+                          icon: Icon(_pausado ? Icons.play_arrow : Icons.pause),
+                          label: Text(_pausado ? 'Reanudar' : 'Pausar'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF8B7355),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 14,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        FilledButton.icon(
+                          onPressed: _avanzar,
+                          icon: const Icon(Icons.skip_next),
+                          label: Text(
+                            _preparando ? 'Empezar' : 'Saltar descanso',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF6B8E5A),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 14,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    if (_preparando)
-                      TextButton.icon(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                        label: const Text('Salir'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white70,
-                        ),
-                      )
-                    else
+                    if (!_preparando) ...[
+                      const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: _anterior,
                         icon: const Icon(Icons.arrow_back),
@@ -735,6 +1129,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                           foregroundColor: Colors.white70,
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -770,339 +1165,456 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    tooltip: 'Salir',
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.workout.nombre,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          '${_indice + 1} de ${_rutinas.length}',
-                          style: const TextStyle(
-                            color: Colors.white60,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (imagen)
-                    ImagenRemota(
-                      url: r.fotoPath!,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Center(
-                            child: Icon(
-                              Icons.broken_image,
-                              size: 120,
-                              color: Colors.white38,
-                            ),
-                          ),
-                    )
-                  else
-                    const Center(
-                      child: Icon(
-                        Icons.fitness_center,
-                        size: 160,
-                        color: Colors.white24,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _iniciarArrastre,
+          onPointerMove: _actualizarArrastre,
+          child: Column(
+            children: [
+              if (!_panelOculto)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.close, color: Colors.white),
+                        tooltip: 'Salir',
+                        onPressed: _confirmarSalida,
                       ),
-                    ),
-                  if (_restante != null)
-                    Positioned(
-                      top: 16,
-                      right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF6B8E5A),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          _formatear(_restante!),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ),
-                  if ((instruccion == null
-                          ? r.duracion > 0
-                          : instruccion.porTiempo) &&
-                      _restante != null &&
-                      _restante! <= _segundosConteo)
-                    Positioned.fill(
-                      child: Container(
-                        color: Colors.black54,
-                        alignment: Alignment.center,
-                        child: Text(
-                          '$_restante',
-                          style: TextStyle(
-                            color: _restante == 0
-                                ? Colors.redAccent
-                                : Colors.white,
-                            fontSize: 140,
-                            fontWeight: FontWeight.bold,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Container(
-              width: double.infinity,
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.45,
-              ),
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              decoration: const BoxDecoration(
-                color: Color(0xFF1E1E1E),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      r.nombre,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (instruccion != null) ...[
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          Chip(
-                            label: Text(
-                              'Paso ${_instruccionIndice + 1} de '
-                              '${r.instrucciones.length}',
-                            ),
-                            backgroundColor: const Color(0xFF6B8E5A),
-                            labelStyle: const TextStyle(color: Colors.white),
-                          ),
-                          if (_esperandoVoz)
-                            const Chip(
-                              label: Text('Escuchando…'),
-                              backgroundColor: Color(0xFF8B7355),
-                              labelStyle: TextStyle(color: Colors.white),
-                            ),
-                          if (instruccion.porTiempo)
-                            Chip(
-                              label: Text(
-                                '${instruccion.duracionSegundos} seg',
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.workout.nombre,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
                               ),
-                              backgroundColor: const Color(0xFF8B7355),
-                              labelStyle: const TextStyle(color: Colors.white),
-                            )
-                          else
-                            Chip(
-                              label: Text(
-                                'Repetición $_repeticionesHechas de '
-                                '${instruccion.repeticiones}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '${_indice + 1} de ${_rutinas.length}',
+                              style: const TextStyle(
+                                color: Colors.white60,
+                                fontSize: 13,
                               ),
-                              backgroundColor: const Color(0xFF8B7355),
-                              labelStyle: const TextStyle(color: Colors.white),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        instruccion.texto,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ] else ...[
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          if (r.duracion > 0)
-                            Chip(
-                              label: Text('${r.duracion} seg'),
-                              backgroundColor: const Color(0xFF6B8E5A),
-                              labelStyle: const TextStyle(color: Colors.white),
-                            ),
-                          if (r.repeticiones > 0) ...[
-                            Chip(
-                              label: Text(
-                                'Repetición $_repeticionesHechas de '
-                                '${r.repeticiones}',
-                              ),
-                              backgroundColor: const Color(0xFF8B7355),
-                              labelStyle: const TextStyle(color: Colors.white),
-                            ),
-                            Chip(
-                              label: Text('cada $_intervaloRepeticiones seg'),
-                              backgroundColor: const Color(0xFF8B7355),
-                              labelStyle: const TextStyle(color: Colors.white),
                             ),
                           ],
-                        ],
+                        ),
                       ),
-                      if (r.description != null &&
-                          r.description!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        MarkdownBody(
-                          data: r.description!,
-                          styleSheet: MarkdownStyleSheet(
-                            p: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 15,
-                            ),
-                            h1: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                            ),
-                            h2: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                            ),
-                            h3: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                            ),
-                            strong: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            listBullet: const TextStyle(color: Colors.white70),
-                            a: const TextStyle(color: Color(0xFFA8D08D)),
-                          ),
-                        ),
-                      ],
                     ],
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        if (_indice > 0 ||
-                            (instruccion != null && _instruccionIndice > 0))
-                          IconButton(
-                            icon: const Icon(
-                              Icons.skip_previous,
+                  ),
+                ),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _panelOculto
+                          ? () => setState(() => _panelOculto = false)
+                          : null,
+                      child: imagen
+                          ? ImagenRemota(
+                              url: r.fotoPath!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Center(
+                                    child: Icon(
+                                      Icons.broken_image,
+                                      size: 120,
+                                      color: Colors.white38,
+                                    ),
+                                  ),
+                            )
+                          : const Center(
+                              child: Icon(
+                                Icons.fitness_center,
+                                size: 160,
+                                color: Colors.white24,
+                              ),
+                            ),
+                    ),
+                    if (_restante != null)
+                      Positioned(
+                        top: 16,
+                        right: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF6B8E5A),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _formatear(_restante!),
+                            style: const TextStyle(
                               color: Colors.white,
-                            ),
-                            tooltip: 'Anterior',
-                            onPressed: _anterior,
-                          ),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: _siguiente,
-                            icon: const Icon(Icons.skip_next),
-                            label: Text(
-                              _indice == _rutinas.length - 1 &&
-                                      (instruccion == null ||
-                                          _instruccionIndice ==
-                                              r.instrucciones.length - 1)
-                                  ? 'Finalizar'
-                                  : 'Siguiente',
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF6B8E5A),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.timer,
-                          color: Colors.white60,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Auto/Pause',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                        const Spacer(),
-                        if (!_puedeAuto)
-                          const Text(
-                            'Solo con duración',
-                            style: TextStyle(
-                              color: Colors.white38,
-                              fontSize: 12,
+                      ),
+                    if ((instruccion == null
+                            ? r.duracion > 0
+                            : instruccion.porTiempo) &&
+                        _restante != null &&
+                        _restante! <= _segundosConteo)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Container(
+                            color: Colors.black54,
+                            alignment: Alignment.center,
+                            child: Text(
+                              '$_restante',
+                              style: TextStyle(
+                                color: _restante == 0
+                                    ? Colors.redAccent
+                                    : Colors.white,
+                                fontSize: 140,
+                                fontWeight: FontWeight.bold,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
-                        Switch(
-                          value: _auto && _puedeAuto,
-                          onChanged: _puedeAuto ? _toggleAuto : null,
-                          activeThumbColor: const Color(0xFF6B8E5A),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.self_improvement,
-                          color: Colors.white60,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Descanso: $_descansoSegundos seg',
-                          style: const TextStyle(color: Colors.white70),
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          onPressed: () =>
-                              _mostrarDialogoDescanso(inicial: false),
-                          icon: const Icon(Icons.edit, size: 16),
-                          label: const Text('Modificar'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFFA8D08D),
+                      ),
+                    if (_panelOculto)
+                      Positioned(
+                        bottom: 12,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _panelOculto = false),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Icon(
+                                Icons.keyboard_arrow_up,
+                                color: Colors.white70,
+                                size: 32,
+                              ),
+                            ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
                   ],
                 ),
               ),
-            ),
-          ],
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeInOut,
+                clipBehavior: Clip.hardEdge,
+                child: _panelOculto
+                    ? const SizedBox(width: double.infinity, height: 0)
+                    : GestureDetector(
+                        child: Container(
+                          width: double.infinity,
+                          constraints: BoxConstraints(
+                            maxHeight:
+                                MediaQuery.of(context).size.height * 0.45,
+                          ),
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF1E1E1E),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(20),
+                            ),
+                          ),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Center(
+                                  child: Semantics(
+                                    label: 'Ocultar panel',
+                                    child: GestureDetector(
+                                      key: panelHandleKey,
+                                      child: Container(
+                                        width: 48,
+                                        height: 20,
+                                        alignment: Alignment.center,
+                                        child: Container(
+                                          width: 44,
+                                          height: 4,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white38,
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  r.nombre,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                if (instruccion != null) ...[
+                                  Wrap(
+                                    spacing: 8,
+                                    children: [
+                                      Chip(
+                                        label: Text(
+                                          'Paso ${_instruccionIndice + 1} de '
+                                          '${r.instrucciones.length}',
+                                        ),
+                                        backgroundColor: const Color(
+                                          0xFF6B8E5A,
+                                        ),
+                                        labelStyle: const TextStyle(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      if (_esperandoVoz)
+                                        const Chip(
+                                          label: Text('Escuchando…'),
+                                          backgroundColor: Color(0xFF8B7355),
+                                          labelStyle: TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      if (instruccion.porTiempo)
+                                        Chip(
+                                          label: Text(
+                                            '${instruccion.duracionSegundos} seg',
+                                          ),
+                                          backgroundColor: const Color(
+                                            0xFF8B7355,
+                                          ),
+                                          labelStyle: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      else
+                                        Chip(
+                                          label: Text(
+                                            'Repetición $_repeticionesHechas de '
+                                            '${instruccion.repeticiones}',
+                                          ),
+                                          backgroundColor: const Color(
+                                            0xFF8B7355,
+                                          ),
+                                          labelStyle: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    instruccion.texto,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ] else ...[
+                                  Wrap(
+                                    spacing: 8,
+                                    children: [
+                                      if (r.duracion > 0)
+                                        Chip(
+                                          label: Text('${r.duracion} seg'),
+                                          backgroundColor: const Color(
+                                            0xFF6B8E5A,
+                                          ),
+                                          labelStyle: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      if (r.repeticiones > 0) ...[
+                                        Chip(
+                                          label: Text(
+                                            'Repetición $_repeticionesHechas de '
+                                            '${r.repeticiones}',
+                                          ),
+                                          backgroundColor: const Color(
+                                            0xFF8B7355,
+                                          ),
+                                          labelStyle: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        Chip(
+                                          label: Text(
+                                            'cada $_intervaloRepeticiones seg',
+                                          ),
+                                          backgroundColor: const Color(
+                                            0xFF8B7355,
+                                          ),
+                                          labelStyle: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  if (r.description != null &&
+                                      r.description!.trim().isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    MarkdownBody(
+                                      data: r.description!,
+                                      styleSheet: MarkdownStyleSheet(
+                                        p: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 15,
+                                        ),
+                                        h1: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 20,
+                                        ),
+                                        h2: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 18,
+                                        ),
+                                        h3: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 16,
+                                        ),
+                                        strong: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                        listBullet: const TextStyle(
+                                          color: Colors.white70,
+                                        ),
+                                        a: const TextStyle(
+                                          color: Color(0xFFA8D08D),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    if (_indice > 0 ||
+                                        (instruccion != null &&
+                                            _instruccionIndice > 0))
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.skip_previous,
+                                          color: Colors.white,
+                                        ),
+                                        tooltip: 'Anterior',
+                                        onPressed: _anterior,
+                                      ),
+                                    Expanded(
+                                      child: FilledButton.icon(
+                                        onPressed: _siguiente,
+                                        icon: const Icon(Icons.skip_next),
+                                        label: Text(
+                                          _indice == _rutinas.length - 1 &&
+                                                  (instruccion == null ||
+                                                      _instruccionIndice ==
+                                                          r
+                                                                  .instrucciones
+                                                                  .length -
+                                                              1)
+                                              ? 'Finalizar'
+                                              : 'Siguiente',
+                                        ),
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: const Color(
+                                            0xFF6B8E5A,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.timer,
+                                      color: Colors.white60,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Text(
+                                      'Auto/Pause',
+                                      style: TextStyle(color: Colors.white70),
+                                    ),
+                                    const Spacer(),
+                                    if (!_puedeAuto)
+                                      const Text(
+                                        'Solo con duración',
+                                        style: TextStyle(
+                                          color: Colors.white38,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    Switch(
+                                      value: _auto && _puedeAuto,
+                                      onChanged: _puedeAuto
+                                          ? _toggleAuto
+                                          : null,
+                                      activeThumbColor: const Color(0xFF6B8E5A),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.self_improvement,
+                                      color: Colors.white60,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Descanso: $_descansoSegundos seg',
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    TextButton.icon(
+                                      onPressed: () => _mostrarDialogoDescanso(
+                                        inicial: false,
+                                      ),
+                                      icon: const Icon(Icons.edit, size: 16),
+                                      label: const Text('Modificar'),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: const Color(
+                                          0xFFA8D08D,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );

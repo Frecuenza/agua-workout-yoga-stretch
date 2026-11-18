@@ -17,6 +17,7 @@ class ImportScreen extends StatefulWidget {
 
 class _ImportScreenState extends State<ImportScreen> {
   bool _actualizar = false;
+  bool _borrarExistentes = false;
   bool _importando = false;
   CsvImportResult? _resultado;
   String? _error;
@@ -39,6 +40,41 @@ class _ImportScreenState extends State<ImportScreen> {
       }
       final bytes = await archivo.readAsBytes();
       final contenido = utf8.decode(bytes, allowMalformed: true);
+
+      if (_borrarExistentes) {
+        final confirmado = await showDialog<bool>(
+          context: context,
+          builder: (context) {
+            return AlertDialog(
+              title: const Text('Borrar rutinas existentes'),
+              content: const Text(
+                'Se eliminarán TODAS las rutinas actuales y se desvincularán '
+                'de los workouts antes de importar. Los workouts se conservan. '
+                'Esta acción no se puede deshacer.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Borrar e importar'),
+                ),
+              ],
+            );
+          },
+        );
+        if (!mounted) return;
+        if (confirmado != true) {
+          setState(() => _importando = false);
+          return;
+        }
+      }
+
       final service = CsvImportService(
         context.read<RutinaService>(),
         context.read<WorkoutService>(),
@@ -46,6 +82,7 @@ class _ImportScreenState extends State<ImportScreen> {
       final resultado = await service.importar(
         contenido,
         actualizarExistentes: _actualizar,
+        borrarExistentes: _borrarExistentes,
       );
       if (!mounted) return;
       setState(() {
@@ -115,9 +152,9 @@ class _ImportScreenState extends State<ImportScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const SelectableText(
-                      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
-                      'Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,\n'
-                      'Respiración,,,,,"Inhala y exhala",Yoga matutino,"Inhala:seg:10|Exhala:seg:20|Repite:rep:5"',
+                      'nombre,duracion (seg),repeticiones,foto,descripcion,workout,instrucciones\n'
+                      'Postura del gato,30,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,\n'
+                      'Respiración,,,,"Inhala y exhala",Yoga matutino,"Inhala:seg:10|Exhala:seg:20|Repite:rep:5"',
                       style: TextStyle(fontFamily: 'monospace', fontSize: 12),
                     ),
                   ),
@@ -127,7 +164,7 @@ class _ImportScreenState extends State<ImportScreen> {
                     'con | en un solo campo. Si hay instrucciones, se ignoran '
                     'duración y repeticiones de la rutina.\n'
                     'Varios workouts en una misma rutina: separalos con | o ;. '
-                    'Unidad: min o seg (por defecto min). '
+                    'La duración siempre va en segundos. '
                     'El nombre de la rutina se usa para detectar duplicados.',
                   ),
                 ],
@@ -168,6 +205,20 @@ class _ImportScreenState extends State<ImportScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          Card(
+            child: SwitchListTile(
+              title: const Text('Borrar rutinas existentes'),
+              subtitle: const Text(
+                'Elimina todas las rutinas actuales antes de importar. '
+                'Los workouts se conservan, pero quedan sin rutinas.',
+              ),
+              value: _borrarExistentes,
+              onChanged: _importando
+                  ? null
+                  : (value) => setState(() => _borrarExistentes = value),
+            ),
+          ),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: _importando ? null : _seleccionarArchivo,
@@ -205,6 +256,9 @@ class _ImportScreenState extends State<ImportScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
+                    Text(
+                      'Rutinas eliminadas: ${_resultado!.rutinasEliminadas}',
+                    ),
                     Text('Rutinas creadas: ${_resultado!.creadas}'),
                     Text('Rutinas actualizadas: ${_resultado!.actualizadas}'),
                     Text('Rutinas omitidas: ${_resultado!.omitidas}'),

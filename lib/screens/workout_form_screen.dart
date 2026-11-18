@@ -341,8 +341,16 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                                 ),
                               ],
                             ),
-                            title: Text(r.nombre),
-                            subtitle: Text(_subtitulo(r)),
+                            title: Text(
+                              r.nombre,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              _subtitulo(r),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             trailing: IconButton(
                               icon: const Icon(Icons.close),
                               tooltip: 'Quitar del workout',
