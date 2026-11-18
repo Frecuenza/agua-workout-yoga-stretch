@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/progreso_workout.dart';
 import '../models/workout.dart';
 import '../utils/nombres.dart';
 
 class WorkoutService with ChangeNotifier {
   static const String _key = 'workout_workouts';
+  static const String _keyProgresos = 'workout_progresos';
   List<Workout> _workouts = [];
+  final Map<String, ProgresoWorkout> _progresos = {};
 
   List<Workout> get workouts => List.unmodifiable(_workouts);
 
@@ -17,7 +20,24 @@ class WorkoutService with ChangeNotifier {
   late final Future<void> ready;
 
   WorkoutService() {
-    ready = loadWorkouts();
+    ready = _cargar();
+  }
+
+  Future<void> _cargar() async {
+    await loadWorkouts();
+    final prefs = await SharedPreferences.getInstance();
+    final data = prefs.getString(_keyProgresos);
+    if (data == null) return;
+    try {
+      final decodificado = jsonDecode(data) as Map<String, dynamic>;
+      for (final entry in decodificado.entries) {
+        _progresos[entry.key] = ProgresoWorkout.fromJson(
+          (entry.value as Map).cast<String, dynamic>(),
+        );
+      }
+    } catch (_) {
+      // Un progreso corrupto no debe impedir abrir la app.
+    }
   }
 
   Future<void> loadWorkouts() async {
@@ -53,8 +73,31 @@ class WorkoutService with ChangeNotifier {
 
   Future<void> deleteWorkout(String id) async {
     _workouts.removeWhere((w) => w.id == id);
+    _progresos.remove(id);
     await _save();
+    await _guardarProgresos();
     notifyListeners();
+  }
+
+  /// Progreso sin terminar de un workout, o null si no hay uno válido.
+  ProgresoWorkout? getProgreso(String workoutId) => _progresos[workoutId];
+
+  Future<void> guardarProgreso(ProgresoWorkout progreso) async {
+    _progresos[progreso.workoutId] = progreso;
+    await _guardarProgresos();
+  }
+
+  Future<void> limpiarProgreso(String workoutId) async {
+    if (_progresos.remove(workoutId) == null) return;
+    await _guardarProgresos();
+  }
+
+  Future<void> _guardarProgresos() async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = jsonEncode(
+      _progresos.map((id, progreso) => MapEntry(id, progreso.toJson())),
+    );
+    await prefs.setString(_keyProgresos, data);
   }
 
   // Reordena los workouts según el orden de IDs dado (arrastrar y soltar).

@@ -5,6 +5,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 
 import '../models/instruccion.dart';
+import '../models/progreso_workout.dart';
 import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../services/beep_service.dart';
@@ -32,8 +33,10 @@ class WorkoutPlayerScreen extends StatefulWidget {
   State<WorkoutPlayerScreen> createState() => _WorkoutPlayerScreenState();
 }
 
-class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
+class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
+    with WidgetsBindingObserver {
   late final List<Rutina> _rutinas;
+  late final WorkoutService _workoutService;
   late final TtsService _tts;
   late final BeepService _beeps;
   late final int _intervaloRepeticiones;
@@ -97,10 +100,16 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   Timer? _descansoTimer;
   bool _inicioConfirmado = false;
 
+  /// Pausa explícita de la preparación / los descansos. Congela el conteo sin
+  /// perder el tiempo restante (a diferencia del switch Auto/Pause).
+  bool _pausado = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tts = context.read<TtsService>();
+    _workoutService = context.read<WorkoutService>();
     _beeps = widget.beeps ?? BeepService();
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
@@ -115,26 +124,39 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _segundosConteo = config.segundosConteo;
     _leerInstrucciones = config.leerInstrucciones;
 
-    if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
-      // Sin rutinas, o el workout ya tiene su descanso definido: arranca directo.
-      _inicioConfirmado = true;
-      _iniciarPreparacion();
-    } else {
-      // Primera vez que se juega este workout: se pregunta el descanso una sola vez.
+    final guardado = _workoutService.getProgreso(widget.workout.id);
+    if (guardado != null && _progresoEsValido(guardado)) {
+      // Hay avance anterior: el usuario elige entre reiniciar y continuar.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _mostrarDialogoDescanso(inicial: true);
+        if (mounted) _mostrarDialogoReanudar(guardado);
       });
+      return;
     }
+    if (guardado != null) {
+      // Progreso obsoleto (cambiaron las rutinas): se descarta.
+      _workoutService.limpiarProgreso(widget.workout.id);
+    }
+    _comenzarDesdeCero();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _instruccionToken++;
     _timer?.cancel();
     _descansoTimer?.cancel();
     _tts.detener();
     _beeps.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      // Si la app se cierra en segundo plano, el progreso tampoco se pierde.
+      _guardarProgreso();
+    }
   }
 
   Rutina? get _rutinaActual =>
@@ -222,6 +244,273 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     if (inicial) _iniciarPreparacion();
   }
 
+  /// Arranca (o reinicia) el workout desde el primer paso. Si el workout aún
+  /// no tiene descanso propio, se pregunta una sola vez antes de empezar.
+  void _comenzarDesdeCero() {
+    _timer?.cancel();
+    _descansoTimer?.cancel();
+    _tts.detener();
+    setState(() {
+      _indice = 0;
+      _instruccionIndice = 0;
+      _repeticionesHechas = 0;
+      _restante = null;
+      _enDescanso = false;
+      _preparando = false;
+      _descansoRestante = null;
+      _pausado = false;
+      _terminado = false;
+      _esperandoVoz = false;
+      _inicioConfirmado = false;
+    });
+    _workoutService.limpiarProgreso(widget.workout.id);
+
+    if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
+      setState(() => _inicioConfirmado = true);
+      _iniciarPreparacion();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _mostrarDialogoDescanso(inicial: true);
+    });
+  }
+
+  /// El progreso guardado solo se reutiliza si sigue correspondiendo a este
+  /// workout (mismas rutinas y mismo orden).
+  bool _progresoEsValido(ProgresoWorkout p) {
+    if (_rutinas.isEmpty ||
+        p.rutinaIds.length != widget.workout.rutinaIds.length) {
+      return false;
+    }
+    for (var i = 0; i < _rutinas.length; i++) {
+      if (p.rutinaIds[i] != widget.workout.rutinaIds[i]) return false;
+    }
+    if (p.indice < 0 || p.indice >= _rutinas.length) return false;
+    final r = _rutinas[p.indice];
+    if (r.tieneInstrucciones) {
+      if (p.instruccionIndice < 0 ||
+          p.instruccionIndice >= r.instrucciones.length) {
+        return false;
+      }
+    } else if (p.instruccionIndice != 0) {
+      return false;
+    }
+    if (p.repeticionesHechas < 0) return false;
+    if (p.enDescanso) {
+      if (p.descansoRestante == null ||
+          p.descansoRestante! < 0 ||
+          p.descansoRestante! > _descansoSegundos) {
+        return false;
+      }
+      if (!p.preparando && p.indice >= _rutinas.length - 1) return false;
+    }
+    return true;
+  }
+
+  void _mostrarDialogoReanudar(ProgresoWorkout progreso) {
+    final detalle = progreso.enDescanso
+        ? (progreso.preparando ? 'Preparación' : 'Descanso')
+        : '${progreso.indice + 1} de ${_rutinas.length}';
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Workout sin terminar'),
+          content: Text(
+            'Tienes un entrenamiento anterior de "${widget.workout.nombre}" '
+            '($detalle). ¿Querés reiniciarlo o continuar donde se quedó?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _comenzarDesdeCero();
+              },
+              child: const Text('Reiniciar el workout'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _restaurarProgreso(progreso);
+              },
+              child: const Text('Continuar donde se quedó anteriormente'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _restaurarProgreso(ProgresoWorkout p) {
+    _timer?.cancel();
+    _descansoTimer?.cancel();
+    _tts.detener();
+    setState(() {
+      _inicioConfirmado = true;
+      _indice = p.indice;
+      _instruccionIndice = p.instruccionIndice;
+      _repeticionesHechas = p.repeticionesHechas;
+      _restante = p.restante;
+      _enDescanso = p.enDescanso;
+      _preparando = p.preparando;
+      _descansoRestante = p.descansoRestante;
+      _pausado = p.pausado;
+      _auto = p.auto;
+      _terminado = false;
+      _esperandoVoz = false;
+    });
+    _reanudarPasoActual();
+  }
+
+  /// Sigue el paso guardado con el tiempo/repeticiones que faltaban, sin
+  /// releer la instrucción (salvo que se hubiera quedado esperando la voz).
+  void _reanudarPasoActual() {
+    final r = _rutinaActual;
+    if (r == null) {
+      _siguiente();
+      return;
+    }
+    if (_enDescanso) {
+      if (!_pausado) _iniciarDescansoTimer(avisarAlIniciar: false);
+      return;
+    }
+    if (_pausado) return;
+
+    final restante = _restante;
+    final instruccion = _instruccionActual;
+    if (instruccion != null) {
+      if (restante != null && restante > 0) {
+        if (instruccion.porTiempo) {
+          _configurarTiempo(
+            instruccion.duracionSegundos,
+            onFin: _siguienteInstruccion,
+            restante: restante,
+            avisarAlIniciar: false,
+          );
+        } else {
+          _configurarRepeticiones(
+            instruccion.repeticiones,
+            onFin: _siguienteInstruccion,
+            restante: restante,
+            hechas: _repeticionesHechas,
+          );
+        }
+        return;
+      }
+      _configurarInstruccion(instruccion);
+      return;
+    }
+    if (r.duracion > 0) {
+      _configurarTiempo(
+        r.duracion,
+        onFin: _siguiente,
+        restante: restante,
+        avisarAlIniciar: false,
+      );
+    } else if (r.repeticiones > 0) {
+      _configurarRepeticiones(
+        r.repeticiones,
+        onFin: _siguiente,
+        restante: restante,
+        hechas: _repeticionesHechas,
+      );
+    }
+  }
+
+  /// Solo vale la pena ofrecer "continuar" si el workout ya avanzó desde que
+  /// se inició (no si se salió antes de que corra el primer conteo).
+  bool get _hayAvance {
+    if (!_inicioConfirmado || _terminado) return false;
+    if (_indice > 0 || _instruccionIndice > 0 || _repeticionesHechas > 0) {
+      return true;
+    }
+    if (_enDescanso) {
+      return !_preparando ||
+          (_descansoRestante != null && _descansoRestante! < _descansoSegundos);
+    }
+    final restante = _restante;
+    if (restante == null) return false;
+    final instruccion = _instruccionActual;
+    if (instruccion != null) {
+      return instruccion.porTiempo
+          ? restante < instruccion.duracionSegundos
+          : restante < _intervaloRepeticiones;
+    }
+    final r = _rutinaActual;
+    if (r == null) return false;
+    if (r.duracion > 0) return restante < r.duracion;
+    if (r.repeticiones > 0) return restante < _intervaloRepeticiones;
+    return false;
+  }
+
+  Future<void> _guardarProgreso() async {
+    if (!mounted || !_hayAvance) return;
+    await _workoutService.guardarProgreso(
+      ProgresoWorkout(
+        workoutId: widget.workout.id,
+        rutinaIds: widget.workout.rutinaIds,
+        indice: _indice,
+        instruccionIndice: _instruccionIndice,
+        repeticionesHechas: _repeticionesHechas,
+        restante: _restante,
+        enDescanso: _enDescanso,
+        preparando: _preparando,
+        descansoRestante: _descansoRestante,
+        pausado: _pausado,
+        auto: _auto,
+      ),
+    );
+  }
+
+  Future<void> _confirmarSalida() async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Salir del workout'),
+          content: const Text(
+            '¿Salir ahora? Si habías avanzado, podrás continuar desde ahí '
+            'la próxima vez.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Salir'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmado != true || !mounted) return;
+    _timer?.cancel();
+    _descansoTimer?.cancel();
+    _tts.detener();
+    await _guardarProgreso();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  void _togglePausa() {
+    setState(() => _pausado = !_pausado);
+    if (_pausado) {
+      _tts.detener();
+      _timer?.cancel();
+      _descansoTimer?.cancel();
+      _timer = null;
+      _descansoTimer = null;
+      return;
+    }
+    if (_enDescanso) {
+      _iniciarDescansoTimer(avisarAlIniciar: false);
+    } else {
+      _reanudarPasoActual();
+    }
+  }
+
   void _iniciarPreparacion() {
     if (_rutinas.isEmpty || _descansoSegundos <= 0) {
       _configurarTimer();
@@ -234,7 +523,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   void _configurarTimer({bool reiniciar = false}) {
     _timer?.cancel();
     _timer = null;
-    if (!_inicioConfirmado || _enDescanso) return;
+    if (!_inicioConfirmado || _enDescanso || _pausado) return;
     if (_rutinas.isEmpty || _indice >= _rutinas.length) return;
     if (reiniciar) {
       _instruccionIndice = 0;
@@ -259,16 +548,23 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
   /// Cuenta regresiva compartida por instrucciones de tiempo y rutinas con
   /// duración. El aviso y el conteo grande usan [_segundosConteo].
-  void _configurarTiempo(int segundos, {required VoidCallback onFin}) {
+  void _configurarTiempo(
+    int segundos, {
+    required VoidCallback onFin,
+    int? restante,
+    bool avisarAlIniciar = true,
+  }) {
     _timer?.cancel();
     _timer = null;
-    _repeticionesHechas = 0;
     if (!_auto) {
       _restante = null;
       return;
     }
-    setState(() => _restante = segundos);
-    if (segundos <= _segundosConteo) _beeps.aviso();
+    final inicio = restante == null || restante <= 0
+        ? segundos
+        : (restante > segundos ? segundos : restante);
+    setState(() => _restante = inicio);
+    if (avisarAlIniciar && inicio <= _segundosConteo) _beeps.aviso();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _restante == null) return;
       if (_restante! <= 1) {
@@ -291,15 +587,26 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   /// regresivo **llega a 0**, al final de cada intervalo (incluida la primera).
   /// La última usa el pitido final. El aviso de "segundos de conteo" no aplica
   /// acá para no superponer sonidos.
-  void _configurarRepeticiones(int total, {required VoidCallback onFin}) {
+  void _configurarRepeticiones(
+    int total, {
+    required VoidCallback onFin,
+    int? restante,
+    int? hechas,
+  }) {
     _timer?.cancel();
     _timer = null;
-    _repeticionesHechas = 0;
     if (!_auto) {
       _restante = null;
       return;
     }
-    setState(() => _restante = _intervaloRepeticiones);
+    if (hechas != null) _repeticionesHechas = hechas;
+    setState(() {
+      _restante = restante == null || restante <= 0
+          ? _intervaloRepeticiones
+          : (restante > _intervaloRepeticiones
+                ? _intervaloRepeticiones
+                : restante);
+    });
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _restante == null || _repeticionesHechas >= total) return;
       if (_restante! <= 1) {
@@ -348,7 +655,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
     void iniciarConteo() {
       // Si el usuario avanzó mientras hablaba, este paso ya no es el actual.
-      if (!mounted || token != _instruccionToken) return;
+      if (!mounted || token != _instruccionToken || _pausado) return;
       setState(() => _esperandoVoz = false);
       if (instruccion.porTiempo) {
         _configurarTiempo(
@@ -412,6 +719,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       }
     } else {
       _tts.detener();
+      _workoutService.limpiarProgreso(widget.workout.id);
       setState(() => _terminado = true);
     }
   }
@@ -420,10 +728,21 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     _descansoTimer?.cancel();
     setState(() {
       _enDescanso = true;
+      _pausado = false;
       _descansoRestante = _descansoSegundos;
     });
     _leerEnVozAlta();
-    if (_descansoSegundos <= _segundosConteo) _beeps.aviso();
+    _iniciarDescansoTimer(avisarAlIniciar: true);
+  }
+
+  /// Timer de preparación/descanso. Se separa del inicio para poder reanudarlo
+  /// desde el tiempo restante después de una pausa (o al continuar un workout).
+  void _iniciarDescansoTimer({required bool avisarAlIniciar}) {
+    _descansoTimer?.cancel();
+    if (_pausado || _descansoRestante == null) return;
+    if (avisarAlIniciar && _descansoRestante! <= _segundosConteo) {
+      _beeps.aviso();
+    }
     _descansoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _descansoRestante == null) return;
       if (_descansoRestante! <= 1) {
@@ -460,6 +779,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     setState(() {
       _enDescanso = false;
       _preparando = false;
+      _pausado = false;
       _descansoRestante = null;
       if (!eraPreparacion) {
         _indice++;
@@ -478,6 +798,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       _descansoTimer = null;
       setState(() {
         _enDescanso = false;
+        _pausado = false;
         _descansoRestante = null;
         _instruccionIndice = 0;
         _repeticionesHechas = 0;
@@ -514,6 +835,17 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // El botón de atrás del sistema también pasa por la confirmación de salida.
+    return PopScope(
+      canPop: _rutinas.isEmpty || _terminado || !_inicioConfirmado,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _confirmarSalida();
+      },
+      child: _construir(),
+    );
+  }
+
+  Widget _construir() {
     if (_rutinas.isEmpty) {
       return Scaffold(
         appBar: AppBar(
@@ -585,17 +917,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: () {
-                          _indice = 0;
-                          _instruccionIndice = 0;
-                          _repeticionesHechas = 0;
-                          _terminado = false;
-                          _enDescanso = false;
-                          _preparando = false;
-                          _descansoRestante = null;
-                          _iniciarPreparacion();
-                          setState(() {});
-                        },
+                        onPressed: _comenzarDesdeCero,
                         icon: const Icon(Icons.replay),
                         label: const Text('Repetir'),
                         style: OutlinedButton.styleFrom(
@@ -647,6 +969,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                   children: [
                     Row(
                       children: [
+                        IconButton(
+                          icon: const Icon(Icons.close, color: Colors.white),
+                          tooltip: 'Salir',
+                          onPressed: _confirmarSalida,
+                        ),
+                        const SizedBox(width: 4),
                         const Icon(
                           Icons.self_improvement,
                           size: 28,
@@ -759,29 +1087,40 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                       ),
                     ],
                     const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: _avanzar,
-                      icon: const Icon(Icons.skip_next),
-                      label: Text(_preparando ? 'Empezar' : 'Saltar descanso'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF6B8E5A),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 14,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _togglePausa,
+                          icon: Icon(_pausado ? Icons.play_arrow : Icons.pause),
+                          label: Text(_pausado ? 'Reanudar' : 'Pausar'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF8B7355),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 14,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        FilledButton.icon(
+                          onPressed: _avanzar,
+                          icon: const Icon(Icons.skip_next),
+                          label: Text(
+                            _preparando ? 'Empezar' : 'Saltar descanso',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF6B8E5A),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 14,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    if (_preparando)
-                      TextButton.icon(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                        label: const Text('Salir'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white70,
-                        ),
-                      )
-                    else
+                    if (!_preparando) ...[
+                      const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: _anterior,
                         icon: const Icon(Icons.arrow_back),
@@ -790,6 +1129,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                           foregroundColor: Colors.white70,
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -839,7 +1179,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                       IconButton(
                         icon: const Icon(Icons.close, color: Colors.white),
                         tooltip: 'Salir',
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: _confirmarSalida,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
