@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -6,8 +7,8 @@ import 'package:audioplayers/audioplayers.dart';
 /// Pitidos generados en código (sin archivos de audio).
 /// Se usan tres sonidos claramente distintos: aviso, repetición y fin.
 class BeepService {
-  final AudioPlayer _player = AudioPlayer();
   final Map<String, Uint8List> _cache = {};
+  final Set<AudioPlayer> _players = {};
 
   Future<void> aviso() => _reproducir('aviso', const [(880, 120)]);
 
@@ -19,11 +20,36 @@ class BeepService {
   Future<void> _reproducir(String clave, List<(int, int)> tonos) async {
     try {
       final bytes = _cache.putIfAbsent(clave, () => _wav(tonos));
-      // play() ya reemplaza el sonido anterior. Llamar a stop() antes hacía
-      // que a veces se perdiera el primer pitido en Android.
-      await _player.play(BytesSource(bytes, mimeType: 'audio/wav'));
+      final duracion = tonos.fold<int>(0, (suma, tono) => suma + tono.$2);
+
+      // Un reproductor nuevo por pitido. Reutilizar el mismo AudioPlayer con
+      // BytesSource hace que Android pierda las reproducciones posteriores
+      // (solo sonaba el primero), incluso con intervalos de varios segundos.
+      final player = AudioPlayer();
+      _players.add(player);
+
+      // Se libera en cuanto termina; el temporizador es un respaldo por si el
+      // evento de fin no llega (por ejemplo al pasar la app a segundo plano).
+      player.onPlayerComplete.first
+          .then((_) => _liberar(player))
+          .catchError((dynamic _) => _liberar(player));
+      Timer(Duration(milliseconds: duracion + 500), () => _liberar(player));
+
+      await player.play(BytesSource(bytes, mimeType: 'audio/wav'));
     } catch (_) {
       // El audio es accesorio: nunca interrumpe el entrenamiento.
+    }
+  }
+
+  void _liberar(AudioPlayer player) {
+    if (_players.remove(player)) {
+      unawaited(player.dispose());
+    }
+  }
+
+  Future<void> dispose() async {
+    for (final player in List<AudioPlayer>.from(_players)) {
+      _liberar(player);
     }
   }
 
@@ -69,6 +95,4 @@ class BeepService {
     }
     return bytes;
   }
-
-  Future<void> dispose() => _player.dispose();
 }

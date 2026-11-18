@@ -75,7 +75,7 @@ Rutina _repeticiones() =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('las repeticiones no suenan el aviso de segundos de conteo', (
+  testWidgets('cada repeticion suena al llegar el conteo a 0, sin aviso', (
     tester,
   ) async {
     final beeps = _BeepSpy();
@@ -87,22 +87,23 @@ void main() {
       conteo: 3,
     );
 
-    // La primera repetición suena apenas arranca, sin esperar 3 ni 5 segundos.
-    expect(beeps.llamadas, ['repeticion']);
+    // No suena al comenzar: suena recién cuando el conteo termina en 0.
+    expect(beeps.llamadas, isEmpty);
 
     await tester.pump(const Duration(seconds: 2));
+    expect(beeps.llamadas, isEmpty);
+
+    // t=5: primera repetición (la primera también suena).
+    await tester.pump(const Duration(seconds: 3));
     expect(beeps.llamadas, ['repeticion']);
 
-    // Con intervalo de 5, la segunda suena a los 5 segundos.
-    await tester.pump(const Duration(seconds: 3));
-    expect(beeps.llamadas, ['repeticion', 'repeticion']);
-
+    // t=10: segunda repetición, con el mismo intervalo de 5 segundos.
     await tester.pump(const Duration(seconds: 5));
-    expect(beeps.llamadas, ['repeticion', 'repeticion', 'repeticion']);
+    expect(beeps.llamadas, ['repeticion', 'repeticion']);
     expect(beeps.llamadas, isNot(contains('aviso')));
   });
 
-  testWidgets('con intervalo de 3 suena la primera repeticion al iniciar', (
+  testWidgets('con intervalo de 3 suena la primera repeticion al llegar a 0', (
     tester,
   ) async {
     final beeps = _BeepSpy();
@@ -114,9 +115,9 @@ void main() {
       conteo: 3,
     );
 
-    expect(beeps.llamadas, ['repeticion']);
+    expect(beeps.llamadas, isEmpty);
     await tester.pump(const Duration(seconds: 3));
-    expect(beeps.llamadas, ['repeticion', 'repeticion']);
+    expect(beeps.llamadas, ['repeticion']);
     expect(beeps.llamadas, isNot(contains('aviso')));
   });
 
@@ -131,6 +132,8 @@ void main() {
       intervalo: 3,
     );
 
+    expect(beeps.llamadas, isEmpty);
+    await tester.pump(const Duration(seconds: 3));
     expect(beeps.llamadas, ['repeticion']);
     await tester.pump(const Duration(seconds: 3));
     expect(beeps.llamadas, ['repeticion', 'fin']);
