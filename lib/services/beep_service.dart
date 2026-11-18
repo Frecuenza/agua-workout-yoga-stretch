@@ -33,7 +33,7 @@ class BeepService {
       player.onPlayerComplete.first
           .then((_) => _liberar(player))
           .catchError((dynamic _) => _liberar(player));
-      Timer(Duration(milliseconds: duracion + 500), () => _liberar(player));
+      Timer(Duration(milliseconds: duracion + 850), () => _liberar(player));
 
       await player.play(BytesSource(bytes, mimeType: 'audio/wav'));
     } catch (_) {
@@ -55,7 +55,13 @@ class BeepService {
 
   Uint8List _wav(List<(int, int)> tonos) {
     const sampleRate = 44100;
-    final totalMilis = tonos.fold<int>(0, (suma, tono) => suma + tono.$2);
+    // Silencio al principio: al sonar tras unos segundos de silencio, Android
+    // reabre el flujo de audio del hardware en frío (~150 ms) y con un pitido
+    // corto se perdía el tono completo. El silencio da tiempo a que el flujo
+    // esté listo y el tono se oiga siempre, con cualquier intervalo.
+    const silencioMs = 350;
+    final totalMilis =
+        silencioMs + tonos.fold<int>(0, (suma, tono) => suma + tono.$2);
     final samples = (sampleRate * totalMilis / 1000).round();
     final datos = samples * 2;
     final bytes = Uint8List(44 + datos);
@@ -81,7 +87,8 @@ class BeepService {
     cadena(36, 'data');
     view.setUint32(40, datos, Endian.little);
 
-    var indice = 0;
+    // Los primeros silencioMs son cero: Uint8List ya nace en 0.
+    var indice = (sampleRate * silencioMs / 1000).round();
     for (final (frecuencia, milis) in tonos) {
       final cantidad = (sampleRate * milis / 1000).round();
       for (var i = 0; i < cantidad && indice < samples; i++, indice++) {

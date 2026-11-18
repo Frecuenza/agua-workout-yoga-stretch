@@ -18,8 +18,8 @@ class Workout {
     List<String>? rutinaIds,
     DateTime? fechaCreacion,
     this.descansoSegundos,
-  })  : rutinaIds = rutinaIds ?? <String>[],
-        fechaCreacion = fechaCreacion ?? DateTime.now();
+  }) : rutinaIds = rutinaIds ?? <String>[],
+       fechaCreacion = fechaCreacion ?? DateTime.now();
 
   Workout copyWith({
     String? id,
@@ -42,20 +42,20 @@ class Workout {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nombre': nombre,
-        'descripcion': descripcion,
-        'rutinaIds': rutinaIds,
-        'fechaCreacion': fechaCreacion.toIso8601String(),
-        'descansoSegundos': descansoSegundos,
-      };
+    'id': id,
+    'nombre': nombre,
+    'descripcion': descripcion,
+    'rutinaIds': rutinaIds,
+    'fechaCreacion': fechaCreacion.toIso8601String(),
+    'descansoSegundos': descansoSegundos,
+  };
 
   factory Workout.fromJson(Map<String, dynamic> json) => Workout(
-        id: json['id'],
-        nombre: json['nombre'],
-        descripcion: json['descripcion'],
-        rutinaIds: (json['rutinaIds'] as List?)?.cast<String>().toList() ?? [],
-        fechaCreacion: DateTime.parse(json['fechaCreacion']),
-        descansoSegundos: json['descansoSegundos'] as int?,
-      );
+    id: json['id'],
+    nombre: json['nombre'],
+    descripcion: json['descripcion'],
+    rutinaIds: (json['rutinaIds'] as List?)?.cast<String>().toList() ?? [],
+    fechaCreacion: DateTime.parse(json['fechaCreacion']),
+    descansoSegundos: json['descansoSegundos'] as int?,
+  );
 }
