@@ -16,7 +16,11 @@ import '../widgets/imagen_remota.dart';
 
 class WorkoutPlayerScreen extends StatefulWidget {
   final Workout workout;
-  const WorkoutPlayerScreen({super.key, required this.workout});
+
+  /// Inyectable en tests para verificar los pitidos sin reproducir audio.
+  final BeepService? beeps;
+
+  const WorkoutPlayerScreen({super.key, required this.workout, this.beeps});
 
   @override
   State<WorkoutPlayerScreen> createState() => _WorkoutPlayerScreenState();
@@ -73,7 +77,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   void initState() {
     super.initState();
     _tts = context.read<TtsService>();
-    _beeps = BeepService();
+    _beeps = widget.beeps ?? BeepService();
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
         .map((id) => service.getRutina(id))
@@ -258,8 +262,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
     });
   }
 
+  /// Aviso compartido por tiempos, repeticiones, preparación y descansos.
+  void _avisarSiQuedan(int restante) {
+    if (restante == _segundosConteo) _beeps.aviso();
+  }
+
   /// Avance de repeticiones compartido por instrucciones y rutinas configuradas
-  /// por repeticiones: un pitido por repetición y uno distinto al completar.
+  /// por repeticiones: aviso [_segundosConteo] segundos antes de cada
+  /// repetición, pitido al contarla y uno distinto al completar.
   void _configurarRepeticiones(int total, {required VoidCallback onFin}) {
     _timer?.cancel();
     _timer = null;
@@ -269,6 +279,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       return;
     }
     setState(() => _restante = _intervaloRepeticiones);
+    _avisarSiQuedan(_intervaloRepeticiones);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _restante == null) return;
       if (_restante! <= 1) {
@@ -289,9 +300,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
             _repeticionesHechas = hechas;
             _restante = _intervaloRepeticiones;
           });
+          _avisarSiQuedan(_intervaloRepeticiones);
         }
       } else {
-        setState(() => _restante = _restante! - 1);
+        final nuevo = _restante! - 1;
+        setState(() => _restante = nuevo);
+        _avisarSiQuedan(nuevo);
       }
     });
   }
@@ -891,11 +905,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
                           ),
                         ),
                       ),
-                    if ((instruccion == null
-                            ? r.duracion > 0
-                            : instruccion.porTiempo) &&
-                        _restante != null &&
-                        _restante! <= _segundosConteo)
+                    if (_restante != null && _restante! <= _segundosConteo)
                       Positioned.fill(
                         child: IgnorePointer(
                           child: Container(
