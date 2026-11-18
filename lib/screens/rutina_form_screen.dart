@@ -6,6 +6,7 @@ import '../models/instruccion.dart';
 import '../models/rutina.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
+import '../utils/colores_tema.dart';
 import '../widgets/imagen_remota.dart';
 
 enum _TipoInstruccion { tiempo, repeticiones }
@@ -295,9 +296,9 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9F5F0),
+        color: ColoresTema.fondoPanel(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8D5C4)),
+        border: Border.all(color: ColoresTema.bordePanel(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,7 +307,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             children: [
               CircleAvatar(
                 radius: 14,
-                backgroundColor: const Color(0xFF6B8E5A),
+                backgroundColor: ColoresTema.acento(context),
                 child: Text(
                   '${index + 1}',
                   style: const TextStyle(color: Colors.white, fontSize: 12),
@@ -416,7 +417,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                 width: 400,
                 height: 400,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8D5C4),
+                  color: ColoresTema.bordePanel(context),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: _fotoPath != null && _fotoPath!.isNotEmpty
@@ -442,16 +443,16 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                           fallback: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.broken_image,
                                 size: 64,
-                                color: Color(0xFF8B7355),
+                                color: ColoresTema.textoSecundario(context),
                               ),
                               const SizedBox(height: 8),
-                              const Text(
+                              Text(
                                 'Error cargando imagen',
                                 style: TextStyle(
-                                  color: Color(0xFF8B7355),
+                                  color: ColoresTema.textoSecundario(context),
                                   fontSize: 12,
                                 ),
                               ),
@@ -459,19 +460,19 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                           ),
                         ),
                       )
-                    : const Column(
+                    : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             Icons.photo_camera,
                             size: 64,
-                            color: Color(0xFF8B7355),
+                            color: ColoresTema.textoSecundario(context),
                           ),
-                          SizedBox(height: 8),
+                          const SizedBox(height: 8),
                           Text(
                             'Sin imagen',
                             style: TextStyle(
-                              color: Color(0xFF8B7355),
+                              color: ColoresTema.textoSecundario(context),
                               fontSize: 14,
                             ),
                           ),
@@ -534,9 +535,12 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             const SizedBox(height: 24),
             Row(
               children: [
-                const Text(
+                Text(
                   'Instrucciones',
-                  style: TextStyle(fontSize: 16, color: Color(0xFF6B8E5A)),
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: ColoresTema.acento(context),
+                  ),
                 ),
                 const Spacer(),
                 TextButton.icon(
@@ -548,17 +552,20 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             ),
             const SizedBox(height: 8),
             if (_instrucciones.isEmpty)
-              const Text(
+              Text(
                 'Sin instrucciones. Al agregarlas, se omiten la duración y '
                 'repeticiones de arriba: la rutina usará la suma de cada paso.',
-                style: TextStyle(color: Color(0xFF8B7355), fontSize: 13),
+                style: TextStyle(
+                  color: ColoresTema.textoSecundario(context),
+                  fontSize: 13,
+                ),
               )
             else ...[
               Text(
                 'Total: ${_suma((i) => i.tipo == _TipoInstruccion.tiempo)} seg · '
                 '${_suma((i) => i.tipo == _TipoInstruccion.repeticiones)} rep',
-                style: const TextStyle(
-                  color: Color(0xFF6B8E5A),
+                style: TextStyle(
+                  color: ColoresTema.acento(context),
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -570,9 +577,12 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             const SizedBox(height: 24),
             Row(
               children: [
-                const Text(
+                Text(
                   'Descripción',
-                  style: TextStyle(fontSize: 16, color: Color(0xFF6B8E5A)),
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: ColoresTema.acento(context),
+                  ),
                 ),
                 const Spacer(),
                 if (_editandoDescripcion)
@@ -582,7 +592,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                     },
                     icon: const Icon(Icons.visibility, size: 20),
                     tooltip: 'Previsualizar',
-                    color: const Color(0xFF6B8E5A),
+                    color: ColoresTema.acento(context),
                   )
                 else
                   TextButton.icon(
@@ -600,9 +610,9 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                 constraints: const BoxConstraints(minHeight: 80),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF9F5F0),
+                  color: ColoresTema.fondoPanel(context),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE8D5C4)),
+                  border: Border.all(color: ColoresTema.bordePanel(context)),
                 ),
                 child: _editandoDescripcion
                     ? TextFormField(
@@ -615,17 +625,65 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                         maxLines: null,
                       )
                     : (_descriptionController.text.trim().isEmpty
-                          ? const Text(
+                          ? Text(
                               'Sin descripción. Toca para agregar Markdown.',
-                              style: TextStyle(color: Color(0xFF8B7355)),
+                              style: TextStyle(
+                                color: ColoresTema.textoSecundario(context),
+                              ),
                             )
-                          : MarkdownBody(data: _descriptionController.text)),
+                          : MarkdownBody(
+                              data: _descriptionController.text,
+                              styleSheet: MarkdownStyleSheet(
+                                p: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
+                                strong: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                em: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
+                                h1: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
+                                h2: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
+                                h3: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
+                                listBullet: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
+                                a: const TextStyle(
+                                  color: ColoresTema.verdeClaro,
+                                ),
+                              ),
+                            )),
               ),
             ),
             const SizedBox(height: 24),
             Text(
               'Workouts (${_workoutIds.length} seleccionados)',
-              style: const TextStyle(fontSize: 16, color: Color(0xFF6B8E5A)),
+              style: TextStyle(
+                fontSize: 16,
+                color: ColoresTema.acento(context),
+              ),
             ),
             const SizedBox(height: 8),
             Consumer<WorkoutService>(
