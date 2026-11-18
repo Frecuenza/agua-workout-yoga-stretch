@@ -19,7 +19,8 @@ class BeepService {
   Future<void> _reproducir(String clave, List<(int, int)> tonos) async {
     try {
       final bytes = _cache.putIfAbsent(clave, () => _wav(tonos));
-      await _player.stop();
+      // play() ya reemplaza el sonido anterior. Llamar a stop() antes hacía
+      // que a veces se perdiera el primer pitido en Android.
       await _player.play(BytesSource(bytes, mimeType: 'audio/wav'));
     } catch (_) {
       // El audio es accesorio: nunca interrumpe el entrenamiento.

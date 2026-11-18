@@ -287,8 +287,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
   }
 
   /// Avance de repeticiones compartido por instrucciones y rutinas configuradas
-  /// por repeticiones: un pitido por repetición y uno distinto al completar.
-  /// El aviso de "segundos de conteo" no aplica acá para no superponer sonidos.
+  /// por repeticiones. Cada repetición se cuenta y suena **al comenzar** su
+  /// intervalo, incluida la primera; la última usa el pitido final. El aviso de
+  /// "segundos de conteo" no aplica acá para no superponer sonidos.
   void _configurarRepeticiones(int total, {required VoidCallback onFin}) {
     _timer?.cancel();
     _timer = null;
@@ -297,30 +298,41 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen> {
       _restante = null;
       return;
     }
-    setState(() => _restante = _intervaloRepeticiones);
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || _restante == null) return;
-      if (_restante! <= 1) {
-        _beeps.repeticion();
-        final hechas = _repeticionesHechas + 1;
-        if (hechas >= total) {
-          _timer?.cancel();
-          setState(() {
-            _repeticionesHechas = hechas;
-            _restante = 0;
-          });
-          _beeps.fin();
-          _timer = Timer(const Duration(milliseconds: 500), () {
-            if (mounted) onFin();
-          });
-        } else {
-          setState(() {
-            _repeticionesHechas = hechas;
-            _restante = _intervaloRepeticiones;
-          });
-        }
+
+    void contarRepeticion() {
+      final hechas = _repeticionesHechas + 1;
+      if (hechas >= total) {
+        _timer?.cancel();
+        setState(() {
+          _repeticionesHechas = hechas;
+          _restante = 0;
+        });
+        _beeps.fin();
+        _timer = Timer(const Duration(milliseconds: 700), () {
+          if (mounted) onFin();
+        });
       } else {
-        setState(() => _restante = _restante! - 1);
+        setState(() {
+          _repeticionesHechas = hechas;
+          _restante = _intervaloRepeticiones;
+        });
+        _beeps.repeticion();
+      }
+    }
+
+    // Primera repetición apenas arranca el paso (sin esperar al primer intervalo).
+    contarRepeticion();
+    if (_repeticionesHechas >= total) return;
+
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _restante == null || _repeticionesHechas >= total) {
+        return;
+      }
+      final nuevo = _restante! - 1;
+      if (nuevo <= 0) {
+        contarRepeticion();
+      } else {
+        setState(() => _restante = nuevo);
       }
     });
   }

@@ -87,34 +87,54 @@ void main() {
       conteo: 3,
     );
 
-    expect(beeps.llamadas, isEmpty);
-
-    await tester.pump(const Duration(seconds: 2));
-    expect(beeps.llamadas, isEmpty);
-
-    await tester.pump(const Duration(seconds: 3));
+    // La primera repetición suena apenas arranca, sin esperar 3 ni 5 segundos.
     expect(beeps.llamadas, ['repeticion']);
 
+    await tester.pump(const Duration(seconds: 2));
+    expect(beeps.llamadas, ['repeticion']);
+
+    // Con intervalo de 5, la segunda suena a los 5 segundos.
+    await tester.pump(const Duration(seconds: 3));
+    expect(beeps.llamadas, ['repeticion', 'repeticion']);
+
     await tester.pump(const Duration(seconds: 5));
+    expect(beeps.llamadas, ['repeticion', 'repeticion', 'repeticion']);
+    expect(beeps.llamadas, isNot(contains('aviso')));
+  });
+
+  testWidgets('con intervalo de 3 suena la primera repeticion al iniciar', (
+    tester,
+  ) async {
+    final beeps = _BeepSpy();
+    await _armarPlayer(
+      tester,
+      rutina: _repeticiones(),
+      beeps: beeps,
+      intervalo: 3,
+      conteo: 3,
+    );
+
+    expect(beeps.llamadas, ['repeticion']);
+    await tester.pump(const Duration(seconds: 3));
     expect(beeps.llamadas, ['repeticion', 'repeticion']);
     expect(beeps.llamadas, isNot(contains('aviso')));
   });
 
-  testWidgets(
-    'el aviso no suena al iniciar aunque intervalo y conteo coincidan',
-    (tester) async {
-      final beeps = _BeepSpy();
-      await _armarPlayer(
-        tester,
-        rutina: _repeticiones(),
-        beeps: beeps,
-        intervalo: 3,
-        conteo: 3,
-      );
+  testWidgets('la ultima repeticion usa el pitido final sin solaparlo', (
+    tester,
+  ) async {
+    final beeps = _BeepSpy();
+    await _armarPlayer(
+      tester,
+      rutina: Rutina(id: 'r', nombre: 'Salto', duracion: 0, repeticiones: 2),
+      beeps: beeps,
+      intervalo: 3,
+    );
 
-      expect(beeps.llamadas, isEmpty);
-    },
-  );
+    expect(beeps.llamadas, ['repeticion']);
+    await tester.pump(const Duration(seconds: 3));
+    expect(beeps.llamadas, ['repeticion', 'fin']);
+  });
 
   testWidgets('el aviso sigue sonando en rutinas de duracion', (tester) async {
     final beeps = _BeepSpy();
