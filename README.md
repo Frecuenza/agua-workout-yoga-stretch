@@ -35,16 +35,16 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
 
 ## Importación CSV
 
-El archivo puede tener encabezado (recomendado) o no. Los nombres de columna aceptados son «nombre / rutina», «duración / duration», «unidad / unit», «repeticiones / reps», «foto / imagen / url», «descripción / description», «workout / workouts» e «instrucciones / instruccion / pasos / steps». Si no hay encabezado, se usa este orden:
+El archivo puede tener encabezado (recomendado) o no. Los nombres de columna aceptados son «nombre / rutina», «duración (seg) / duracion / duration», «repeticiones / reps», «foto / imagen / url», «descripción / description», «workout / workouts» e «instrucciones / instruccion / pasos / steps». Si no hay encabezado, se usa este orden:
 
 ```csv
-nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones
-Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,
-Sentadillas,0,,20,,3 series,Rutina de piernas|Yoga matutino,
-Respiración,,,,,"Inhala y exhala",Yoga matutino,"Inhala::seg::10|Exhala::seg::20|Repite::rep::5"
+nombre,duracion (seg),repeticiones,foto,descripcion,workout,instrucciones
+Postura del gato,30,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,
+Sentadillas,0,20,,3 series,Rutina de piernas|Yoga matutino,
+Respiración,,,,"Inhala y exhala",Yoga matutino,"Inhala::seg::10|Exhala::seg::20|Repite::rep::5"
 ```
 
-- `unidad` (columna opcional, solo por compatibilidad): si es `min`/`minutos` se convierte a segundos; `seg`/`segundos` se deja igual. La app guarda siempre segundos.
+- La **duración siempre se expresa en segundos**; ya no hay columna `unidad`. Si un CSV antiguo trae esa columna, se ignora y el valor de duración se toma como segundos.
 - Varios workouts para una misma rutina: separarlos con `|` o `;` dentro de la celda.
 - Los campos que contengan comas o saltos de línea (por ejemplo Markdown) deben ir entre comillas dobles; para una comilla literal, duplicarla (`""`).
 - Cada fila debe tener **duración o repeticiones**; si no, se informa el error con el número de fila y se ignora. Si ambas están presentes, se conserva la duración y se descartan las repeticiones.

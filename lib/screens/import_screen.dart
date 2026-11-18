@@ -115,9 +115,9 @@ class _ImportScreenState extends State<ImportScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const SelectableText(
-                      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
-                      'Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,\n'
-                      'Respiración,,,,,"Inhala y exhala",Yoga matutino,"Inhala:seg:10|Exhala:seg:20|Repite:rep:5"',
+                      'nombre,duracion (seg),repeticiones,foto,descripcion,workout,instrucciones\n'
+                      'Postura del gato,30,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,\n'
+                      'Respiración,,,,"Inhala y exhala",Yoga matutino,"Inhala:seg:10|Exhala:seg:20|Repite:rep:5"',
                       style: TextStyle(fontFamily: 'monospace', fontSize: 12),
                     ),
                   ),
@@ -127,7 +127,7 @@ class _ImportScreenState extends State<ImportScreen> {
                     'con | en un solo campo. Si hay instrucciones, se ignoran '
                     'duración y repeticiones de la rutina.\n'
                     'Varios workouts en una misma rutina: separalos con | o ;. '
-                    'Unidad: min o seg (por defecto min). '
+                    'La duración siempre va en segundos. '
                     'El nombre de la rutina se usa para detectar duplicados.',
                   ),
                 ],

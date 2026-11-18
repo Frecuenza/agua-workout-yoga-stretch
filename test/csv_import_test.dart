@@ -10,9 +10,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const csv =
-      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout\n'
-      'Postura del gato,30,seg,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino\n'
-      'Sentadillas,0,,20,,3 series,Rutina de piernas|Yoga matutino\n';
+      'nombre,duracion (seg),repeticiones,foto,descripcion,workout\n'
+      'Postura del gato,30,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino\n'
+      'Sentadillas,0,20,,3 series,Rutina de piernas|Yoga matutino\n';
 
   test('importa rutinas y crea/vincula workouts por nombre', () async {
     SharedPreferences.setMockInitialValues({});
@@ -65,11 +65,11 @@ void main() {
     final service = CsvImportService(rutinas, workouts);
 
     final result = await service.importar(
-      'Saludo al sol,5,min,0,,,Rutina inicial\n',
+      'Saludo al sol,5,0,,,Rutina inicial\n',
       actualizarExistentes: false,
     );
     expect(result.creadas, 1);
-    expect(rutinas.rutinas.single.duracion, 300);
+    expect(rutinas.rutinas.single.duracion, 5);
     expect(workouts.workouts.single.nombre, 'Rutina inicial');
   });
 
@@ -79,8 +79,8 @@ void main() {
     final service = CsvImportService(rutinas, WorkoutService());
 
     final result = await service.importar(
-      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout\n'
-      'Mixta,30,seg,20,,,Test\n',
+      'nombre,duracion (seg),repeticiones,foto,descripcion,workout\n'
+      'Mixta,30,20,,,Test\n',
       actualizarExistentes: false,
     );
 
@@ -94,8 +94,8 @@ void main() {
     final service = CsvImportService(RutinaService(), WorkoutService());
 
     final result = await service.importar(
-      'nombre,duracion,unidad,repeticiones,foto,descripcion,workout\n'
-      'Inválida,0,,0,,,Test\n',
+      'nombre,duracion (seg),repeticiones,foto,descripcion,workout\n'
+      'Inválida,0,0,,,Test\n',
       actualizarExistentes: false,
     );
     expect(result.creadas, 0);
@@ -111,8 +111,8 @@ void main() {
       final service = CsvImportService(rutinas, WorkoutService());
 
       final result = await service.importar(
-        'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
-        'Respiración,999,seg,999,,"Inhala y exhala",Yoga matutino,'
+        'nombre,duracion (seg),repeticiones,foto,descripcion,workout,instrucciones\n'
+        'Respiración,999,999,,"Inhala y exhala",Yoga matutino,'
         '"Inhala:seg:10|Exhala:seg:20|Repite:rep:5"\n',
         actualizarExistentes: false,
       );
@@ -161,10 +161,10 @@ void main() {
       final service = CsvImportService(RutinaService(), WorkoutService());
 
       final result = await service.importar(
-        'nombre,duracion,unidad,repeticiones,foto,descripcion,workout,instrucciones\n'
-        'Mala,0,,0,,,,Inhala:min:10\n'
-        'Mala 2,0,,0,,,,Inhala:seg:0\n'
-        'Mala 3,0,,0,,,,"Inhala:seg:10||Exhala:seg:10"\n',
+        'nombre,duracion (seg),repeticiones,foto,descripcion,workout,instrucciones\n'
+        'Mala,0,0,,,,Inhala:min:10\n'
+        'Mala 2,0,0,,,,Inhala:seg:0\n'
+        'Mala 3,0,0,,,,"Inhala:seg:10||Exhala:seg:10"\n',
         actualizarExistentes: false,
       );
 
@@ -178,13 +178,13 @@ void main() {
     },
   );
 
-  test('sin encabezado lee instrucciones en la octava columna', () async {
+  test('sin encabezado lee instrucciones en la séptima columna', () async {
     SharedPreferences.setMockInitialValues({});
     final rutinas = RutinaService();
     final service = CsvImportService(rutinas, WorkoutService());
 
     final result = await service.importar(
-      'Saludo,0,,0,,,,"Inhala:s:3|Exhala:r:2"\n',
+      'Saludo,0,0,,,,"Inhala:s:3|Exhala:r:2"\n',
       actualizarExistentes: false,
     );
 
@@ -211,6 +211,24 @@ void main() {
     expect(pasos[0].duracionSegundos, 4);
     expect(pasos[1].repeticiones, 2);
   });
+
+  test(
+    'columna unidad de CSVs antiguos se ignora (siempre segundos)',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final rutinas = RutinaService();
+      final service = CsvImportService(rutinas, WorkoutService());
+
+      final result = await service.importar(
+        'nombre,duracion,unidad,repeticiones,foto,descripcion,workout\n'
+        'Postura,5,min,0,,,Test\n',
+        actualizarExistentes: false,
+      );
+
+      expect(result.hayErrores, isFalse);
+      expect(rutinas.rutinas.single.duracion, 5);
+    },
+  );
 
   test('el CSV de ejemplo importa 5 rutinas con instrucciones', () async {
     SharedPreferences.setMockInitialValues({});
