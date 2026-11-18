@@ -8,6 +8,7 @@ class CsvImportResult {
   int creadas = 0;
   int actualizadas = 0;
   int omitidas = 0;
+  int rutinasEliminadas = 0;
   int vinculaciones = 0;
   int workoutsCreados = 0;
   final List<String> errores = [];
@@ -315,10 +316,23 @@ class CsvImportService {
   Future<CsvImportResult> importar(
     String contenido, {
     required bool actualizarExistentes,
+    bool borrarExistentes = false,
   }) async {
+    // En Android la carga inicial usa un canal nativo y puede terminar después
+    // del export: esperarla evita que sobrescriba lo recién importado.
+    await _rutinas.ready;
+    await _workouts.ready;
+
     final resultado = CsvImportResult();
     final filas = _leerFilas(contenido, resultado.errores);
     if (filas.isEmpty) return resultado;
+
+    if (borrarExistentes) {
+      final ids = _rutinas.rutinas.map((r) => r.id).toList();
+      await _workouts.removeRutinasEverywhere(ids);
+      await _rutinas.deleteRutinas(ids);
+      resultado.rutinasEliminadas = ids.length;
+    }
 
     final porNombre = {
       for (final r in _rutinas.rutinas) normalizarNombre(r.nombre): r,

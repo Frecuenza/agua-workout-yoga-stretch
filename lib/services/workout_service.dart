@@ -12,8 +12,12 @@ class WorkoutService with ChangeNotifier {
 
   List<Workout> get workouts => List.unmodifiable(_workouts);
 
+  /// Carga inicial. Debe esperarse antes de cualquier escritura para que una
+  /// lectura lenta (típica en Android) no pise datos recién importados.
+  late final Future<void> ready;
+
   WorkoutService() {
-    loadWorkouts();
+    ready = loadWorkouts();
   }
 
   Future<void> loadWorkouts() async {

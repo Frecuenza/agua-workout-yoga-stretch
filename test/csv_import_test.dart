@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yoga_app/models/rutina.dart';
+import 'package:yoga_app/models/workout.dart';
 import 'package:yoga_app/services/csv_import_service.dart';
 import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
@@ -254,5 +256,84 @@ void main() {
       workouts.workouts.map((w) => w.nombre),
       containsAll(['Yoga básico', 'Rutina matutina']),
     );
+  });
+
+  test(
+    'borrarExistentes limpia rutinas y vinculos antes de importar',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final rutinas = RutinaService();
+      await rutinas.ready;
+      final workouts = WorkoutService();
+      await workouts.ready;
+      await rutinas.addRutina(Rutina(id: 'old', nombre: 'Vieja', duracion: 10));
+      await workouts.addWorkout(
+        Workout(id: 'w', nombre: 'Yoga matutino', rutinaIds: ['old']),
+      );
+
+      final service = CsvImportService(rutinas, workouts);
+      final result = await service.importar(
+        'nombre,duracion (seg),repeticiones,foto,descripcion,workout\n'
+        'Nueva,20,0,,,Yoga matutino\n',
+        actualizarExistentes: false,
+        borrarExistentes: true,
+      );
+
+      expect(result.hayErrores, isFalse);
+      expect(result.rutinasEliminadas, 1);
+      expect(rutinas.rutinas.map((r) => r.nombre), ['Nueva']);
+      final workout = workouts.workouts.single;
+      expect(workout.nombre, 'Yoga matutino');
+      expect(workout.rutinaIds, [rutinas.rutinas.single.id]);
+    },
+  );
+
+  test('borrarExistentes no borra nada si el CSV no es valido', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    await rutinas.ready;
+    await rutinas.addRutina(Rutina(id: 'old', nombre: 'Vieja', duracion: 10));
+    final service = CsvImportService(rutinas, WorkoutService());
+
+    final result = await service.importar(
+      'nombre,sin_duracion\nVieja,0\n',
+      actualizarExistentes: false,
+      borrarExistentes: true,
+    );
+
+    expect(result.rutinasEliminadas, 0);
+    expect(rutinas.rutinas.map((r) => r.nombre), ['Vieja']);
+  });
+
+  test('importar espera la carga inicial pendiente (caso Android)', () async {
+    SharedPreferences.setMockInitialValues({});
+    final precargadas = RutinaService();
+    await precargadas.ready;
+    await precargadas.addRutina(
+      Rutina(id: 'old', nombre: 'Vieja', duracion: 10),
+    );
+
+    // Servicios nuevos con la carga todavía en curso: así se importa apenas
+    // se abre la app en Android, donde shared_preferences es más lento.
+    final rutinas = RutinaService();
+    final workouts = WorkoutService();
+    final service = CsvImportService(rutinas, workouts);
+
+    final result = await service.importar(csv, actualizarExistentes: false);
+
+    expect(result.hayErrores, isFalse);
+    expect(
+      rutinas.rutinas.map((r) => r.nombre),
+      containsAll(['Vieja', 'Postura del gato', 'Sentadillas']),
+    );
+    for (final w in workouts.workouts) {
+      for (final id in w.rutinaIds) {
+        expect(
+          rutinas.getRutina(id),
+          isNotNull,
+          reason: '${w.nombre} apunta a una rutina inexistente',
+        );
+      }
+    }
   });
 }

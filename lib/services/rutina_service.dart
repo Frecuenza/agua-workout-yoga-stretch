@@ -11,8 +11,12 @@ class RutinaService with ChangeNotifier {
 
   List<Rutina> get rutinas => List.unmodifiable(_rutinas);
 
+  /// Carga inicial. Debe esperarse antes de cualquier escritura para que una
+  /// lectura lenta (típica en Android) no pise datos recién importados.
+  late final Future<void> ready;
+
   RutinaService() {
-    loadRutinas();
+    ready = loadRutinas();
   }
 
   Future<void> loadRutinas() async {

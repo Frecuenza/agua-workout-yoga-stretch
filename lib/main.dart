@@ -15,11 +15,18 @@ void main() async {
   final tts = TtsService(config: config);
   await tts.initialize();
 
+  // Esperar la carga local antes de mostrar la UI evita que una lectura lenta
+  // de shared_preferences pise datos creados/importados justo al arrancar.
+  final rutinas = RutinaService();
+  await rutinas.ready;
+  final workouts = WorkoutService();
+  await workouts.ready;
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => RutinaService()),
-        ChangeNotifierProvider(create: (_) => WorkoutService()),
+        ChangeNotifierProvider.value(value: rutinas),
+        ChangeNotifierProvider.value(value: workouts),
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider.value(value: config),
         Provider<TtsService>.value(value: tts),

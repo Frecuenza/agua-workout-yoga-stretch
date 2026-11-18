@@ -50,7 +50,9 @@ Respiración,,,,"Inhala y exhala",Yoga matutino,"Inhala::seg::10|Exhala::seg::20
 - Los campos que contengan comas o saltos de línea (por ejemplo Markdown) deben ir entre comillas dobles; para una comilla literal, duplicarla (`""`).
 - Cada fila debe tener **duración o repeticiones**; si no, se informa el error con el número de fila y se ignora. Si ambas están presentes, se conserva la duración y se descartan las repeticiones.
 - El vínculo con workouts por nombre es **insensible a mayúsculas** y se hace siempre, incluso cuando la rutina se omite o se actualiza.
-- Al terminar se muestra un resumen: creadas, actualizadas, omitidas, workouts creados, vínculos nuevos y errores.
+- **Borrar rutinas existentes**: activá ese interruptor para eliminar **todas** las rutinas actuales (y desvincularlas de los workouts) justo antes de importar; los workouts se conservan. Pide confirmación y no borra nada si el CSV no es válido. Es la forma de hacer una importación limpia sin duplicados.
+- La importación **espera a que termine la carga local inicial** antes de escribir. Esto evita que en Android (donde `shared_preferences` tarda un poco más) los workouts queden vinculados a rutinas que después desaparecían.
+- Al terminar se muestra un resumen: eliminadas, creadas, actualizadas, omitidas, workouts creados, vínculos nuevos y errores.
 - **Ejemplo listo para probar:** [`examples/rutinas_yoga_basicas.csv`](examples/rutinas_yoga_basicas.csv) tiene 5 posturas básicas en español, con imágenes de Wikimedia Commons, descripción Markdown, pasos con segundos y repeticiones, y vínculos con los workouts «Yoga básico» y «Rutina matutina».
 
 ### Instrucciones en una sola celda
