@@ -13,6 +13,8 @@ import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../services/config_service.dart';
 import '../services/tts_service.dart';
+import '../services/wake_lock_service.dart';
+import '../services/media_controls_service.dart';
 import '../widgets/imagen_remota.dart';
 
 /// Tirador superior del panel del reproductor. Se expone para poder ubicarlo
@@ -27,7 +29,19 @@ class WorkoutPlayerScreen extends StatefulWidget {
   /// Inyectable en tests para verificar los pitidos sin reproducir audio.
   final BeepService? beeps;
 
-  const WorkoutPlayerScreen({super.key, required this.workout, this.beeps});
+  /// Inyectable en tests para verificar el wake lock sin canal nativo.
+  final WakeLockService? wakeLock;
+
+  /// Inyectable en tests para verificar los controles de la pantalla bloqueada.
+  final MediaControlsService? mediaControls;
+
+  const WorkoutPlayerScreen({
+    super.key,
+    required this.workout,
+    this.beeps,
+    this.wakeLock,
+    this.mediaControls,
+  });
 
   @override
   State<WorkoutPlayerScreen> createState() => _WorkoutPlayerScreenState();
@@ -39,6 +53,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   late final WorkoutService _workoutService;
   late final TtsService _tts;
   late final BeepService _beeps;
+  late final WakeLockService _wakeLock;
+  late final MediaControlsService _media;
+  StreamSubscription<MediaCommand>? _mediaSub;
   late final int _intervaloRepeticiones;
   late final int _segundosConteo;
   late final bool _leerInstrucciones;
@@ -104,6 +121,89 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   /// perder el tiempo restante (a diferencia del switch Auto/Pause).
   bool _pausado = false;
 
+  /// Los tests y pantallas aisladas pueden no proveer el servicio; en ese caso
+  /// se usa un no-op para no depender del canal nativo.
+  WakeLockService _wakeLockDelContexto() {
+    try {
+      return context.read<WakeLockService>();
+    } catch (_) {
+      return const NoOpWakeLockService();
+    }
+  }
+
+  MediaControlsService _mediaDelContexto() {
+    try {
+      return context.read<MediaControlsService>();
+    } catch (_) {
+      return NoOpMediaControlsService();
+    }
+  }
+
+  /// Texto secundario de la notificación / MediaSession. Cambia solo al
+  /// avanzar de paso, no en cada tick del cronómetro.
+  String get _subtituloMedia {
+    if (_terminado) return 'Terminado';
+    if (_preparando) return 'Preparación';
+    if (_enDescanso) return 'Descanso';
+    final r = _rutinaActual;
+    if (r == null) return widget.workout.nombre;
+    final instruccion = _instruccionActual;
+    final paso = instruccion != null
+        ? '${_instruccionIndice + 1}. ${instruccion.texto}'
+        : r.nombre;
+    return '${_indice + 1}/${_rutinas.length} • $paso';
+  }
+
+  bool get _reproduciendoMedia => _auto && !_pausado && !_terminado;
+
+  void _iniciarMedia() {
+    unawaited(
+      _media.iniciar(
+        titulo: widget.workout.nombre,
+        subtitulo: _subtituloMedia,
+        reproduciendo: _reproduciendoMedia,
+      ),
+    );
+  }
+
+  void _actualizarMedia() {
+    unawaited(
+      _media.actualizar(
+        titulo: widget.workout.nombre,
+        subtitulo: _subtituloMedia,
+        reproduciendo: _reproduciendoMedia,
+      ),
+    );
+  }
+
+  void _detenerMedia() {
+    unawaited(_media.detener());
+  }
+
+  void _manejarComandoMedia(MediaCommand comando) {
+    if (!mounted || !_inicioConfirmado || _terminado) return;
+    switch (comando) {
+      case MediaCommand.play:
+        if (_pausado) {
+          _togglePausa();
+        } else if (!_auto) {
+          _toggleAuto(true);
+        }
+        break;
+      case MediaCommand.pause:
+        if (!_pausado) _togglePausa();
+        break;
+      case MediaCommand.next:
+        if (_pausado) _togglePausa();
+        _siguiente();
+        break;
+      case MediaCommand.previous:
+        if (_pausado) _togglePausa();
+        _anterior();
+        break;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +211,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _tts = context.read<TtsService>();
     _workoutService = context.read<WorkoutService>();
     _beeps = widget.beeps ?? BeepService();
+    _wakeLock = widget.wakeLock ?? _wakeLockDelContexto();
+    _media = widget.mediaControls ?? _mediaDelContexto();
+    _mediaSub = _media.commands.listen(_manejarComandoMedia);
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
         .map((id) => service.getRutina(id))
@@ -147,6 +250,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _descansoTimer?.cancel();
     _tts.detener();
     _beeps.dispose();
+    _mediaSub?.cancel();
+    _detenerMedia();
+    unawaited(_wakeLock.liberar());
     super.dispose();
   }
 
@@ -263,6 +369,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _esperandoVoz = false;
       _inicioConfirmado = false;
     });
+    unawaited(_wakeLock.adquirir());
+    _iniciarMedia();
     _workoutService.limpiarProgreso(widget.workout.id);
 
     if (_rutinas.isEmpty || widget.workout.descansoSegundos != null) {
@@ -360,6 +468,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _terminado = false;
       _esperandoVoz = false;
     });
+    unawaited(_wakeLock.adquirir());
+    _iniciarMedia();
     _reanudarPasoActual();
   }
 
@@ -490,6 +600,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _timer?.cancel();
     _descansoTimer?.cancel();
     _tts.detener();
+    await _wakeLock.liberar();
+    _detenerMedia();
     await _guardarProgreso();
     if (mounted) Navigator.of(context).pop();
   }
@@ -502,8 +614,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _descansoTimer?.cancel();
       _timer = null;
       _descansoTimer = null;
+      unawaited(_wakeLock.liberar());
+      _actualizarMedia();
       return;
     }
+    unawaited(_wakeLock.adquirir());
+    _actualizarMedia();
     if (_enDescanso) {
       _iniciarDescansoTimer(avisarAlIniciar: false);
     } else {
@@ -695,6 +811,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     }
     if (_instruccionIndice < r.instrucciones.length - 1) {
       setState(() => _instruccionIndice++);
+      _actualizarMedia();
       _configurarInstruccion(r.instrucciones[_instruccionIndice]);
     } else {
       _siguiente();
@@ -719,6 +836,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       }
     } else {
       _tts.detener();
+      unawaited(_wakeLock.liberar());
+      _detenerMedia();
       _workoutService.limpiarProgreso(widget.workout.id);
       setState(() => _terminado = true);
     }
@@ -731,6 +850,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _pausado = false;
       _descansoRestante = _descansoSegundos;
     });
+    _actualizarMedia();
     _leerEnVozAlta();
     _iniciarDescansoTimer(avisarAlIniciar: true);
   }
@@ -787,6 +907,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         _repeticionesHechas = 0;
       }
     });
+    _actualizarMedia();
     _configurarTimer();
   }
 
@@ -803,12 +924,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         _instruccionIndice = 0;
         _repeticionesHechas = 0;
       });
+      _actualizarMedia();
       _configurarTimer();
       return;
     }
     if (_usaInstrucciones && _instruccionIndice > 0) {
       _timer?.cancel();
       setState(() => _instruccionIndice--);
+      _actualizarMedia();
       _configurarInstruccion(_rutinaActual!.instrucciones[_instruccionIndice]);
       return;
     }
@@ -817,6 +940,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _instruccionIndice = 0;
       _repeticionesHechas = 0;
       _configurarTimer();
+      _actualizarMedia();
       setState(() {});
     }
   }
@@ -824,6 +948,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   void _toggleAuto(bool value) {
     _auto = value;
     _configurarTimer();
+    _actualizarMedia();
     setState(() {});
   }
 

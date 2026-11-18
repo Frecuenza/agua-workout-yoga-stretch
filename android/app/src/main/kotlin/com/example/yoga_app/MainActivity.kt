@@ -1,5 +1,158 @@
 package com.example.yoga_app
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    companion object {
+        private const val WAKE_LOCK_CHANNEL = "com.example.yoga_app/wakelock"
+        private const val MEDIA_CHANNEL = "com.example.yoga_app/media_controls"
+        private const val WAKE_LOCK_TAG = "WorkoutApp:WorkoutTimer"
+        private const val REQUEST_POST_NOTIFICATIONS = 2001
+    }
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var pendingPermissionResult: MethodChannel.Result? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            WAKE_LOCK_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "acquire" -> {
+                    adquirirWakeLock()
+                    result.success(null)
+                }
+
+                "release" -> {
+                    liberarWakeLock()
+                    result.success(null)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
+
+        val mediaChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            MEDIA_CHANNEL,
+        )
+        WorkoutBridge.setChannel(mediaChannel)
+        mediaChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "requestPermission" -> solicitarPermisoNotificaciones(result)
+                "start" -> {
+                    iniciarServicio(WorkoutPlayerService.ACTION_START, call.arguments)
+                    result.success(null)
+                }
+
+                "update" -> {
+                    iniciarServicio(WorkoutPlayerService.ACTION_UPDATE, call.arguments)
+                    result.success(null)
+                }
+
+                "stop" -> {
+                    stopService(Intent(this, WorkoutPlayerService::class.java))
+                    result.success(null)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
+            val otorgado =
+                grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermissionResult?.success(otorgado)
+            pendingPermissionResult = null
+        }
+    }
+
+    private fun solicitarPermisoNotificaciones(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        pendingPermissionResult?.success(false)
+        pendingPermissionResult = result
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_POST_NOTIFICATIONS,
+        )
+    }
+
+    private fun iniciarServicio(accion: String, argumentos: Any?) {
+        val intent = Intent(this, WorkoutPlayerService::class.java).setAction(accion)
+        if (argumentos is Map<*, *>) {
+            intent.putExtra(
+                WorkoutPlayerService.EXTRA_TITLE,
+                argumentos["title"] as? String ?: "Workout",
+            )
+            intent.putExtra(
+                WorkoutPlayerService.EXTRA_SUBTITLE,
+                argumentos["subtitle"] as? String ?: "",
+            )
+            intent.putExtra(
+                WorkoutPlayerService.EXTRA_PLAYING,
+                argumentos["playing"] as? Boolean ?: false,
+            )
+        }
+        ContextCompat.startForegroundService(this, intent)
+    }
+
+    /**
+     * Wake lock parcial: mantiene la CPU activa para que los Timer de Dart y el
+     * audio sigan funcionando con la pantalla apagada, sin mantenerla encendida.
+     * No se usa timeout: se libera al salir del reproductor o al destruir la
+     * actividad.
+     */
+    private fun adquirirWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+            .apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+    }
+
+    private fun liberarWakeLock() {
+        wakeLock?.let { lock ->
+            if (lock.isHeld) lock.release()
+        }
+        wakeLock = null
+    }
+
+    override fun onDestroy() {
+        liberarWakeLock()
+        WorkoutBridge.setChannel(null)
+        stopService(Intent(this, WorkoutPlayerService::class.java))
+        super.onDestroy()
+    }
+}

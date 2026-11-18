@@ -44,6 +44,12 @@ kotlin {
     }
 }
 
+dependencies {
+    // MediaStyle, PlaybackStateCompat y MediaMetadataCompat para los controles
+    // de la pantalla bloqueada.
+    implementation("androidx.media:media:1.7.0")
+}
+
 flutter {
     source = "../.."
 }
