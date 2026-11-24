@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Hosts que ya envían `Access-Control-Allow-Origin` y no necesitan proxy.
 const Set<String> _hostsConCors = {
   'unsplash.com',
@@ -37,6 +39,18 @@ String imageUrlProxy(String url) {
   final texto = url.trim();
   if (!necesitaProxy(texto)) return texto;
   return '$imageProxyBaseUrl${Uri.encodeQueryComponent(texto)}';
+}
+
+/// URLs a probar, en orden, para una imagen. En nativo se intenta primero la
+/// original y luego el proxy; en Web al revés, por CORS. Se usa tanto para
+/// mostrar la imagen como para descargarla de fondo a caché.
+List<String> candidatosImagen(String url, {bool? esWeb}) {
+  final texto = url.trim();
+  if (texto.isEmpty) return const <String>[];
+  if (!necesitaProxy(texto)) return <String>[texto];
+  final proxy = imageUrlProxy(texto);
+  final web = esWeb ?? kIsWeb;
+  return web ? <String>[proxy, texto] : <String>[texto, proxy];
 }
 
 /// Compatibilidad con el código existente.

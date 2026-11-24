@@ -751,14 +751,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     });
   }
 
-  /// Texto leído para el paso actual: instrucción + duración/repeticiones.
+  /// Texto leído para el paso actual. Los pasos por tiempo solo leen el texto
+  /// (la duración la muestra el cronómetro); los de repeticiones además leen
+  /// la cantidad.
   String _textoInstruccion(Instruccion instruccion) {
-    final detalle = instruccion.porTiempo
-        ? '${instruccion.duracionSegundos} '
-              '${instruccion.duracionSegundos == 1 ? 'segundo' : 'segundos'}'
-        : '${instruccion.repeticiones} '
-              '${instruccion.repeticiones == 1 ? 'repetición' : 'repeticiones'}';
-    return '${instruccion.texto}, $detalle';
+    if (instruccion.porTiempo) return instruccion.texto;
+    final repeticiones = instruccion.repeticiones;
+    return '${instruccion.texto}, $repeticiones '
+        '${repeticiones == 1 ? 'repetición' : 'repeticiones'}';
   }
 
   /// Prepara un paso. Si la lectura está activa, el conteo no arranca hasta

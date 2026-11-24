@@ -17,6 +17,18 @@ void main() {
     expect(imageUrl(''), '');
   });
 
+  test('los candidatos probados respetan el orden directo/proxy', () {
+    expect(candidatosImagen('https://ejemplo.com/a.png', esWeb: false), [
+      'https://ejemplo.com/a.png',
+      'https://wsrv.nl/?url=https%3A%2F%2Fejemplo.com%2Fa.png',
+    ]);
+    expect(candidatosImagen('https://ejemplo.com/a.png', esWeb: true), [
+      'https://wsrv.nl/?url=https%3A%2F%2Fejemplo.com%2Fa.png',
+      'https://ejemplo.com/a.png',
+    ]);
+    expect(candidatosImagen('   '), isEmpty);
+  });
+
   test('se puede configurar un proxy propio', () {
     final original = imageProxyBaseUrl;
     imageProxyBaseUrl = 'https://images.midominio.com/?url=';

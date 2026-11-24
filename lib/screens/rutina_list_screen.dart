@@ -144,69 +144,6 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
     _salirSeleccion();
   }
 
-  void _mostrarWorkoutsMulti(BuildContext context, WorkoutService ws) {
-    final seleccionados = <String>{};
-    showDialog(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(
-                'Agregar ${_seleccionadas.length} ${_seleccionadas.length == 1 ? 'rutina' : 'rutinas'} a workouts',
-              ),
-              content: SizedBox(
-                width: double.minPositive,
-                child: ws.workouts.isEmpty
-                    ? const Text('No hay workouts. Crea uno primero.')
-                    : SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: ws.workouts.map((w) {
-                            final marcado = seleccionados.contains(w.id);
-                            return CheckboxListTile(
-                              title: Text(w.nombre),
-                              subtitle: Text('${w.rutinaIds.length} rutinas'),
-                              value: marcado,
-                              onChanged: (bool? value) {
-                                setDialogState(() {
-                                  if (value == true) {
-                                    seleccionados.add(w.id);
-                                  } else {
-                                    seleccionados.remove(w.id);
-                                  }
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                      ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar'),
-                ),
-                FilledButton(
-                  onPressed: seleccionados.isEmpty
-                      ? null
-                      : () {
-                          for (final wid in seleccionados) {
-                            ws.addRutinas(wid, _seleccionadas.toList());
-                          }
-                          Navigator.pop(context);
-                          _salirSeleccion();
-                        },
-                  child: const Text('Agregar'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
   void _mostrarFiltros(BuildContext context, List<Workout> workouts) {
     showModalBottomSheet<void>(
       context: context,
@@ -546,36 +483,17 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
         },
       ),
       floatingActionButton: _modoSeleccion
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                FloatingActionButton.extended(
-                  backgroundColor: const Color(0xFF6B8E5A),
-                  foregroundColor: Colors.white,
-                  onPressed: _seleccionadas.isEmpty
-                      ? null
-                      : () => _mostrarWorkoutsMulti(
-                          context,
-                          context.read<WorkoutService>(),
-                        ),
-                  icon: const Icon(Icons.playlist_add),
-                  label: const Text('Agregar a workouts'),
-                ),
-                const SizedBox(height: 8),
-                FloatingActionButton.extended(
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Colors.white,
-                  onPressed: _seleccionadas.isEmpty
-                      ? null
-                      : () => _eliminarSeleccionadas(
-                          context.read<RutinaService>(),
-                          context.read<WorkoutService>(),
-                        ),
-                  icon: const Icon(Icons.delete),
-                  label: const Text('Eliminar rutinas'),
-                ),
-              ],
+          ? FloatingActionButton.extended(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Colors.white,
+              onPressed: _seleccionadas.isEmpty
+                  ? null
+                  : () => _eliminarSeleccionadas(
+                      context.read<RutinaService>(),
+                      context.read<WorkoutService>(),
+                    ),
+              icon: const Icon(Icons.delete),
+              label: const Text('Eliminar rutinas'),
             )
           : FloatingActionButton(
               backgroundColor: const Color(0xFF6B8E5A),

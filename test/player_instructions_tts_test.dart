@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yoga_app/models/instruccion.dart';
+import 'package:yoga_app/models/rutina.dart';
+import 'package:yoga_app/models/workout.dart';
+import 'package:yoga_app/screens/workout_player_screen.dart';
+import 'package:yoga_app/services/beep_service.dart';
+import 'package:yoga_app/services/config_service.dart';
+import 'package:yoga_app/services/rutina_service.dart';
+import 'package:yoga_app/services/tts_service.dart';
+import 'package:yoga_app/services/workout_service.dart';
+
+class _TtsSpy extends TtsService {
+  final List<String> instrucciones = [];
+
+  _TtsSpy({required ConfigService config}) : super(config: config);
+
+  @override
+  Future<void> hablar({
+    required String titulo,
+    String? descripcion,
+    required ModoLecturaVoz modo,
+  }) async {}
+
+  @override
+  Future<void> hablarInstruccion(String texto) async {
+    instrucciones.add(texto);
+  }
+}
+
+class _BeepSpy extends BeepService {
+  @override
+  Future<void> aviso() async {}
+
+  @override
+  Future<void> repeticion() async {}
+
+  @override
+  Future<void> fin() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('la voz lee el texto y las repeticiones, nunca los segundos', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final config = ConfigService();
+    await config.ready;
+    await config.setLeerInstrucciones(true);
+
+    final rutina = Rutina(
+      id: 'r',
+      nombre: 'Respiración',
+      duracion: 15,
+      repeticiones: 0,
+      instrucciones: const [
+        Instruccion(texto: 'Inhala', duracionSegundos: 10),
+        Instruccion(texto: 'Salta', repeticiones: 5),
+      ],
+    );
+    final rutinas = RutinaService();
+    await rutinas.ready;
+    await rutinas.addRutina(rutina);
+    final workouts = WorkoutService();
+    await workouts.ready;
+
+    final tts = _TtsSpy(config: config);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: rutinas),
+          ChangeNotifierProvider.value(value: workouts),
+          ChangeNotifierProvider.value(value: config),
+          Provider<TtsService>.value(value: tts),
+        ],
+        child: MaterialApp(
+          home: WorkoutPlayerScreen(
+            workout: Workout(
+              id: 'w',
+              nombre: 'Rutina',
+              rutinaIds: const ['r'],
+              descansoSegundos: 0,
+            ),
+            beeps: _BeepSpy(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tts.instrucciones, ['Inhala']);
+    expect(tts.instrucciones.join(' '), isNot(contains('segundos')));
+
+    // El siguiente paso es por repeticiones: sí se lee la cantidad.
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+
+    expect(tts.instrucciones, ['Inhala', 'Salta, 5 repeticiones']);
+  });
+}

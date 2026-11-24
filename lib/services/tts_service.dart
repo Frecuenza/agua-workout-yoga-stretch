@@ -103,8 +103,9 @@ class TtsService {
     }
   }
 
-  /// Lee el paso actual durante el ejercicio (texto + duración/repeticiones)
-  /// y termina recién cuando la voz finalizó, para que el reproductor pueda
+  /// Lee el paso actual durante el ejercicio (solo el texto si es por tiempo,
+  /// texto y repeticiones si es por repeticiones) y termina recién cuando la
+  /// voz finalizó, para que el reproductor pueda
   /// esperar antes de arrancar el conteo. Es independiente de [hablar],
   /// usada en preparación y descansos.
   Future<void> hablarInstruccion(String texto) async {
