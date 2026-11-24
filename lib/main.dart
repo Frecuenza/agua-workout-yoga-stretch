@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,7 @@ import 'services/config_service.dart';
 import 'services/tts_service.dart';
 import 'services/wake_lock_service.dart';
 import 'services/media_controls_service.dart';
+import 'services/image_cache_service.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
@@ -25,6 +28,18 @@ void main() async {
   final workouts = WorkoutService();
   await workouts.ready;
 
+  // Descarga de fondo las fotos ya conocidas y las que se agreguen después
+  // (por ejemplo al importar CSV), para poder verlas también sin conexión.
+  final imageCache = ImageCacheService();
+  void precargarImagenes() {
+    unawaited(
+      imageCache.precargar(rutinas.rutinas.map((r) => r.fotoPath ?? '')),
+    );
+  }
+
+  precargarImagenes();
+  rutinas.addListener(precargarImagenes);
+
   runApp(
     MultiProvider(
       providers: [
@@ -35,6 +50,7 @@ void main() async {
         Provider<TtsService>.value(value: tts),
         Provider<WakeLockService>.value(value: MethodChannelWakeLockService()),
         Provider<MediaControlsService>.value(value: media),
+        Provider<ImageCacheService>.value(value: imageCache),
       ],
       child: const MyApp(),
     ),

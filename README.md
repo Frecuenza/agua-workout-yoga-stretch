@@ -152,12 +152,13 @@ lib/
 │   ├── config_service.dart            # Descanso, intervalo, conteo, lectura y velocidad de voz
 │   ├── beep_service.dart              # Pitidos generados en código (WAV)
 │   ├── csv_import_service.dart        # Parser CSV + importación y vinculación
+│   ├── image_cache_service.dart       # Descarga de fondo y caché de imágenes por URL
 │   └── tts_service.dart               # Síntesis de voz del sistema
 ├── utils/
 │   ├── image_url.dart                 # URL del proxy de imágenes (configurable)
 │   └── nombres.dart                   # Normalización de nombres para vínculos
 ├── widgets/
-│   └── imagen_remota.dart             # Imagen con fallback directo ↔ proxy
+│   └── imagen_remota.dart             # Imagen cacheada con fallback directo ↔ proxy
 └── screens/
     ├── home_screen.dart               # Navegación inferior (Workouts / Rutinas / Config.)
     ├── rutina_list_screen.dart        # Lista, búsqueda y filtro múltiple
@@ -218,6 +219,8 @@ Al ser almacenamiento local del dispositivo/navegador, **no hay sincronización 
 ### Imágenes, CORS y proxy
 
 En Web, el navegador bloquea imágenes de servidores que no envían `Access-Control-Allow-Origin` (por ejemplo, URLs de Storyblok). En Android, algunos hosts (como Wikimedia) responden `429` a la IP del dispositivo. Por eso `widgets/imagen_remota.dart` hace **dos intentos**: en Web prueba primero el proxy y después la URL directa; en nativo prueba primero la directa y después el proxy. Si ambos fallan, muestra un ícono de imagen rota. La URL guardada siempre es la original.
+
+Las imágenes que se muestran se guardan en la **caché de la app** (`flutter_cache_manager`, hasta 1000 archivos / 30 días), así que una vez vistas pueden mostrarse **sin internet**. Además, al iniciar (y cada vez que cambian las rutinas, por ejemplo tras un CSV) `ImageCacheService` las **descarga de fondo** con el mismo orden directo ↔ proxy, sin pedir permisos de almacenamiento. Es caché temporal: el sistema puede limpiarla y **no cambia el CSV ni el flujo por URL** (las fotos siguen siendo URLs; no se suben ni se guardan como archivos propios).
 
 El proxy por defecto es `https://wsrv.nl/?url=` y se configura en `lib/utils/image_url.dart` con la variable `imageProxyBaseUrl`. Para usar un **proxy propio** (recomendado si querés evitar depender de un servicio público), cambiá ese valor por el de tu servicio; debe aceptar la URL destino codificada en el parámetro `url` (por ejemplo `https://images.midominio.com/?url=`). Los hosts conocidos con CORS (Unsplash, Picsum, etc.) y las rutas locales nunca se reenvían.
 
