@@ -254,6 +254,21 @@ cierra la sesión. No hace falta permiso de micrófono: es el Assistant quien
 interpreta la frase y envía la acción multimedia a la app. Las órdenes solo funcionan con la
 notificación activa (permiso `POST_NOTIFICATIONS` concedido).
 
+### Comandos de voz dentro de la app
+
+Además de Google Assistant, el reproductor escucha el micrófono mientras el
+workout está abierto (opción **Comandos de voz** en Configuración, activada por
+defecto):
+
+- **«stop»** (o *pause*) → **pausa** el workout y conserva el avance.
+- **«play»** (o *start* / *resume*) → **reanuda** el entrenamiento.
+
+También funcionan frases cortas como *«stop workout»* o *«ok play»*. La escucha
+se reinicia automáticamente después de cada silencio, y se detiene al salir, al
+terminar el workout o al desactivar la opción. La primera vez se pide
+`RECORD_AUDIO` en runtime; si se rechaza, el workout sigue funcionando con los
+botones y con Google Assistant. En Web no se usa el micrófono.
+
 Android 13+ exige permiso para mostrar notificaciones: la primera vez que se
 inicia un workout se pide `POST_NOTIFICATIONS`. Si se rechaza, el entrenamiento
 sigue funcionando (incluido el wake lock), pero no habrá controles en la pantalla
@@ -268,6 +283,7 @@ Permisos declarados en `android/app/src/main/AndroidManifest.xml`:
 | `android.permission.POST_NOTIFICATIONS` | Mostrar la notificación con los controles (se pide en runtime en Android 13+). |
 | `android.permission.FOREGROUND_SERVICE` | Ejecutar el servicio del reproductor. |
 | `android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Tipo de foreground service en Android 14+. |
+| `android.permission.RECORD_AUDIO` | Comandos de voz «stop»/«play» dentro de la app (se pide en runtime; se puede desactivar en Configuración). |
 
 **No se declaran permisos de almacenamiento** (`READ_EXTERNAL_STORAGE`,
 `WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`). La importación de CSV usa

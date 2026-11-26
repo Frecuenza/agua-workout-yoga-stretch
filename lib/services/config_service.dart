@@ -22,6 +22,7 @@ class ConfigService with ChangeNotifier {
   static const String _keyLecturaVoz = 'lectura_voz';
   static const String _keyLeerDescripcion = 'leer_descripcion_voz';
   static const String _keyVelocidadVoz = 'velocidad_voz';
+  static const String _keyComandosVoz = 'comandos_voz';
   static const int valorPorDefecto = 30;
   static const int intervaloPorDefecto = 3;
   static const int conteoPorDefecto = 3;
@@ -35,6 +36,7 @@ class ConfigService with ChangeNotifier {
   bool _leerInstrucciones = false;
   ModoLecturaVoz _modoLecturaVoz = ModoLecturaVoz.titulo;
   double _velocidadVoz = velocidadVozPorDefecto;
+  bool _comandosVoz = true;
 
   int get descansoGlobalSegundos => _descansoGlobalSegundos;
   int get intervaloRepeticiones => _intervaloRepeticiones;
@@ -42,6 +44,7 @@ class ConfigService with ChangeNotifier {
   bool get leerInstrucciones => _leerInstrucciones;
   ModoLecturaVoz get modoLecturaVoz => _modoLecturaVoz;
   double get velocidadVoz => _velocidadVoz;
+  bool get comandosVoz => _comandosVoz;
 
   /// Se expone para poder cargar la preferencia antes de iniciar la app.
   late final Future<void> ready;
@@ -56,6 +59,7 @@ class ConfigService with ChangeNotifier {
     _intervaloRepeticiones = prefs.getInt(_keyIntervalo) ?? intervaloPorDefecto;
     _segundosConteo = prefs.getInt(_keyConteo) ?? conteoPorDefecto;
     _leerInstrucciones = prefs.getBool(_keyLeerInstrucciones) ?? false;
+    _comandosVoz = prefs.getBool(_keyComandosVoz) ?? true;
     final velocidadGuardada = prefs.getDouble(_keyVelocidadVoz);
     if (velocidadGuardada != null) {
       _velocidadVoz = _limitarVelocidad(velocidadGuardada);
@@ -103,6 +107,14 @@ class ConfigService with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyLeerInstrucciones, value);
+  }
+
+  /// Activa/desactiva el reconocimiento de «stop» y «play» durante el workout.
+  Future<void> setComandosVoz(bool value) async {
+    _comandosVoz = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyComandosVoz, value);
   }
 
   /// Velocidad de la síntesis de voz. `1.0` es la velocidad normal; el rango
