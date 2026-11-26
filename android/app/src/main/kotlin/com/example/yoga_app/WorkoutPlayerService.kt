@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
@@ -52,17 +53,27 @@ class WorkoutPlayerService : Service() {
             )
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() = manejarPlay()
+
+                // Frases como "start workout" / "play workout" pueden llegar
+                // como búsqueda o media id en lugar de un onPlay simple.
+                override fun onPlayFromSearch(query: String?, extras: Bundle?) =
+                    manejarPlay()
+
+                override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) =
+                    manejarPlay()
+
                 override fun onPause() = manejarPause()
+
+                // Google Assistant interpreta "stop" como ACTION_STOP. Para un
+                // workout eso debe pausar, no cerrar la sesión ni perder avance.
+                override fun onStop() = manejarPause()
+
                 override fun onSkipToNext() {
                     WorkoutBridge.invoke("onSkipToNext")
                 }
 
                 override fun onSkipToPrevious() {
                     WorkoutBridge.invoke("onSkipToPrevious")
-                }
-
-                override fun onStop() {
-                    stopSelf()
                 }
             })
             isActive = true
@@ -93,7 +104,7 @@ class WorkoutPlayerService : Service() {
             ACTION_PAUSE -> manejarPause()
             ACTION_NEXT -> WorkoutBridge.invoke("onSkipToNext")
             ACTION_PREVIOUS -> WorkoutBridge.invoke("onSkipToPrevious")
-            ACTION_STOP -> stopSelf()
+            ACTION_STOP -> manejarPause()
         }
         return START_STICKY
     }

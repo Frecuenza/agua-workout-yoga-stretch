@@ -246,6 +246,14 @@ de la pantalla bloqueada. Los botones ejecutan las mismas acciones que los de la
 UI (`_anterior`, `_togglePausa` y `_siguiente`). La notificación se actualiza con
 el nombre del workout y el paso actual, y se retira al salir o terminar.
 
+Como la MediaSession expone `play` / `pause` / `stop`, también podés usar
+**Google Assistant** mientras el workout está activo: por ejemplo *"Hey Google,
+pausa el workout"* / *"reanuda el workout"* (en inglés, *"stop"* y *"start"*
+también se traducen a esas acciones). `stop` **pausa** y conserva el avance; no
+cierra la sesión. No hace falta permiso de micrófono: es el Assistant quien
+interpreta la frase y envía la acción multimedia a la app. Las órdenes solo funcionan con la
+notificación activa (permiso `POST_NOTIFICATIONS` concedido).
+
 Android 13+ exige permiso para mostrar notificaciones: la primera vez que se
 inicia un workout se pide `POST_NOTIFICATIONS`. Si se rechaza, el entrenamiento
 sigue funcionando (incluido el wake lock), pero no habrá controles en la pantalla
