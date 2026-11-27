@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yoga_app/models/instruccion.dart';
 import 'package:yoga_app/models/rutina.dart';
 import 'package:yoga_app/models/workout.dart';
 import 'package:yoga_app/screens/workout_player_screen.dart';
@@ -155,6 +156,76 @@ void main() {
     await tester.pump();
     expect(find.text('Saltar descanso'), findsNothing);
     expect(find.text('Flexiones'), findsOneWidget);
+  });
+
+  testWidgets('anterior desde la primera instrucción vuelve a la preparación', (
+    tester,
+  ) async {
+    final media = _MediaFalso();
+    await _armarPlayer(
+      tester,
+      media,
+      listaRutinas: [
+        Rutina(
+          id: 'r1',
+          nombre: 'Sentadillas',
+          duracion: 0,
+          instrucciones: const [
+            Instruccion(texto: 'Inhala', duracionSegundos: 10),
+            Instruccion(texto: 'Exhala', duracionSegundos: 10),
+          ],
+        ),
+      ],
+      descansoSegundos: 10,
+    );
+
+    expect(find.text('Empezar'), findsOneWidget);
+    media.emitir(MediaCommand.next);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Inhala'), findsOneWidget);
+
+    media.emitir(MediaCommand.previous);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Empezar'), findsOneWidget);
+
+    // No hay nada antes de la preparación: se queda ahí.
+    media.emitir(MediaCommand.previous);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Empezar'), findsOneWidget);
+  });
+
+  testWidgets('anterior desde la segunda rutina vuelve al descanso', (
+    tester,
+  ) async {
+    final media = _MediaFalso();
+    await _armarPlayer(
+      tester,
+      media,
+      listaRutinas: [
+        Rutina(id: 'r1', nombre: 'Sentadillas', duracion: 30, repeticiones: 0),
+        Rutina(id: 'r2', nombre: 'Flexiones', duracion: 30, repeticiones: 0),
+      ],
+      descansoSegundos: 10,
+    );
+
+    media.emitir(MediaCommand.next); // preparación → primera rutina
+    await tester.pump();
+    await tester.pump();
+    media.emitir(MediaCommand.next); // primera rutina → descanso
+    await tester.pump();
+    await tester.pump();
+    media.emitir(MediaCommand.next); // descanso → segunda rutina
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Flexiones'), findsOneWidget);
+
+    media.emitir(MediaCommand.previous);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Saltar descanso'), findsOneWidget);
   });
 
   testWidgets('salir detiene los controles externos', (tester) async {

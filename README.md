@@ -246,7 +246,9 @@ de primer plano con **Anterior / Pausar-Reanudar / Siguiente** y registra una
 de la pantalla bloqueada. Los botones ejecutan las mismas acciones que los de la
 UI (`_anterior`, `_togglePausa` y `_siguiente`). Si estás en preparación o en un
 descanso, **Siguiente salta ese descanso** y entra en la rutina, en vez de
-reiniciar la cuenta del descanso. La notificación se actualiza con
+reiniciar la cuenta del descanso. **Anterior** retrocede entre instrucciones y,
+desde el primer paso, vuelve al descanso previo (o a la preparación si es la
+primera rutina). La notificación se actualiza con
 el nombre del workout y el paso actual, y se retira al salir o terminar.
 
 Como la MediaSession expone `play` / `pause` / `stop`, también podés usar

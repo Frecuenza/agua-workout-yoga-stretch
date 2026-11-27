@@ -1000,6 +1000,33 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _configurarTimer();
   }
 
+  /// Vuelve al descanso que precedía a la rutina actual. Si es la primera,
+  /// vuelve a la preparación. Así "Anterior" también funciona desde el primer
+  /// paso de una rutina, en vez de detenerse ahí.
+  void _volverAlDescansoAnterior() {
+    final eraPrimeraRutina = _indice == 0;
+    _timer?.cancel();
+    _tts.detener();
+    _descansoTimer?.cancel();
+    _descansoTimer = null;
+    setState(() {
+      _instruccionIndice = 0;
+      _repeticionesHechas = 0;
+      _restante = null;
+      _pausado = false;
+      _inicioRutinaDicho = false;
+      if (!eraPrimeraRutina) {
+        _indice--;
+        _preparando = false;
+      }
+    });
+    if (eraPrimeraRutina) {
+      _iniciarPreparacion();
+    } else {
+      _iniciarDescanso();
+    }
+  }
+
   void _anterior() {
     if (_enDescanso) {
       if (_preparando) return;
@@ -1023,6 +1050,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       setState(() => _instruccionIndice--);
       _actualizarMedia();
       _configurarInstruccion(_rutinaActual!.instrucciones[_instruccionIndice]);
+      return;
+    }
+    if (_descansoSegundos > 0) {
+      _volverAlDescansoAnterior();
       return;
     }
     if (_indice > 0) {
@@ -1753,7 +1784,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                   children: [
                                     if (_indice > 0 ||
                                         (instruccion != null &&
-                                            _instruccionIndice > 0))
+                                            _instruccionIndice > 0) ||
+                                        _descansoSegundos > 0)
                                       IconButton(
                                         icon: const Icon(
                                           Icons.skip_previous,
