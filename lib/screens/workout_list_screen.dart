@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../services/config_service.dart';
+import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../utils/colores_tema.dart';
+import '../utils/duracion_workout.dart';
 import 'workout_form_screen.dart';
 import 'workout_player_screen.dart';
 
@@ -17,8 +20,8 @@ class WorkoutListScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
       ),
-      body: Consumer<WorkoutService>(
-        builder: (context, service, child) {
+      body: Consumer3<WorkoutService, RutinaService, ConfigService>(
+        builder: (context, service, rutinasService, config, child) {
           final workouts = service.workouts;
           if (workouts.isEmpty) {
             return const Center(child: Text('No hay workouts. ¡Crea uno!'));
@@ -36,6 +39,13 @@ class WorkoutListScreen extends StatelessWidget {
             },
             itemBuilder: (context, index) {
               final w = workouts[index];
+              final totalSegundos = segundosTotalesWorkout(
+                w,
+                rutinas: rutinasService.rutinas,
+                descansoSegundos:
+                    w.descansoSegundos ?? config.descansoGlobalSegundos,
+                intervaloRepeticiones: config.intervaloRepeticiones,
+              );
               return Dismissible(
                 key: ValueKey(w.id),
                 direction: DismissDirection.endToStart,
@@ -103,7 +113,8 @@ class WorkoutListScreen extends StatelessWidget {
                     ),
                     title: Text(w.nombre),
                     subtitle: Text(
-                      '${w.rutinaIds.length} ${w.rutinaIds.length == 1 ? 'rutina' : 'rutinas'}'
+                      '${w.rutinaIds.length} rut · '
+                      '${formatearDuracionTotal(totalSegundos)}'
                       '${w.descripcion != null && w.descripcion!.isNotEmpty ? ' · ${w.descripcion}' : ''}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

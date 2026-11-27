@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/rutina.dart';
 import '../models/workout.dart';
+import 'rutina_form_screen.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../utils/colores_tema.dart';
@@ -81,6 +82,14 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
         _rutinaIds.remove(id);
       }
     });
+  }
+
+  /// Tocar una rutina del orden de ejecución abre su editor. Al volver, este
+  /// formulario se reconstruye con los datos ya guardados.
+  void _editarRutina(Rutina rutina) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => RutinaFormScreen(rutina: rutina)));
   }
 
   /// Pantalla completa para agregar rutinas sin listarlas todas en el
@@ -427,7 +436,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                       ),
                       if (seleccionadas.isNotEmpty)
                         Text(
-                          'Arrastrá ⋮≡ para cambiar el orden en que aparecerán al dar play.',
+                          'Arrastrá ⋮≡ para cambiar el orden y tocá una rutina para editarla.',
                           style: TextStyle(
                             fontSize: 12,
                             color: ColoresTema.textoSecundario(context),
@@ -460,18 +469,20 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                       height: 80,
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest,
+                        child: Material(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
+                            side: BorderSide(
                               color: ColoresTema.bordePanel(context),
                             ),
                           ),
+                          clipBehavior: Clip.antiAlias,
                           child: ListTile(
                             visualDensity: VisualDensity.compact,
+                            onTap: () => _editarRutina(r),
                             leading: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

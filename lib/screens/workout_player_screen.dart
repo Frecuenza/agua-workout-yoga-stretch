@@ -15,6 +15,7 @@ import '../services/config_service.dart';
 import '../services/tts_service.dart';
 import '../services/wake_lock_service.dart';
 import '../services/media_controls_service.dart';
+import '../services/voice_command_service.dart';
 import '../widgets/imagen_remota.dart';
 
 /// Tirador superior del panel del reproductor. Se expone para poder ubicarlo
@@ -35,12 +36,16 @@ class WorkoutPlayerScreen extends StatefulWidget {
   /// Inyectable en tests para verificar los controles de la pantalla bloqueada.
   final MediaControlsService? mediaControls;
 
+  /// Inyectable en tests para verificar los comandos de voz («stop»/«play»).
+  final VoiceCommandService? voiceCommands;
+
   const WorkoutPlayerScreen({
     super.key,
     required this.workout,
     this.beeps,
     this.wakeLock,
     this.mediaControls,
+    this.voiceCommands,
   });
 
   @override
@@ -55,7 +60,11 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   late final BeepService _beeps;
   late final WakeLockService _wakeLock;
   late final MediaControlsService _media;
+  late final VoiceCommandService _voz;
   StreamSubscription<MediaCommand>? _mediaSub;
+  StreamSubscription<VoiceCommand>? _vozSub;
+  bool _comandosVoz = true;
+  late final ConfigService _config;
   late final int _intervaloRepeticiones;
   late final int _segundosConteo;
   late final bool _leerInstrucciones;
@@ -64,6 +73,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   int _repeticionesHechas = 0;
   int _instruccionToken = 0;
   bool _esperandoVoz = false;
+
+  /// «Inicio» se dice una sola vez por rutina con instrucciones (al pasar a la
+  /// primera), no en cada paso.
+  bool _inicioRutinaDicho = false;
   bool _auto = true;
   bool _terminado = false;
 
@@ -139,6 +152,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     }
   }
 
+  VoiceCommandService _vozDelContexto() {
+    try {
+      return context.read<VoiceCommandService>();
+    } catch (_) {
+      return NoOpVoiceCommandService();
+    }
+  }
+
   /// Texto secundario de la notificación / MediaSession. Cambia solo al
   /// avanzar de paso, no en cada tick del cronómetro.
   String get _subtituloMedia {
@@ -164,6 +185,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         reproduciendo: _reproduciendoMedia,
       ),
     );
+    if (_comandosVoz) unawaited(_voz.iniciar());
   }
 
   void _actualizarMedia() {
@@ -178,30 +200,62 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
 
   void _detenerMedia() {
     unawaited(_media.detener());
+    unawaited(_voz.detener());
   }
 
-  void _manejarComandoMedia(MediaCommand comando) {
-    if (!mounted || !_inicioConfirmado || _terminado) return;
+  /// Devuelve `true` cuando la orden cambió realmente el estado del reproductor.
+  /// Así el pitido de confirmación solo suena si hubo pausa o reanudación.
+  bool _manejarComandoMedia(MediaCommand comando) {
+    if (!mounted || !_inicioConfirmado || _terminado) return false;
     switch (comando) {
       case MediaCommand.play:
         if (_pausado) {
           _togglePausa();
-        } else if (!_auto) {
-          _toggleAuto(true);
+          return true;
         }
-        break;
+        if (!_auto) {
+          _toggleAuto(true);
+          return true;
+        }
+        return false;
       case MediaCommand.pause:
-        if (!_pausado) _togglePausa();
-        break;
+        if (!_pausado) {
+          _togglePausa();
+          return true;
+        }
+        return false;
       case MediaCommand.next:
         if (_pausado) _togglePausa();
         _siguiente();
-        break;
+        return true;
       case MediaCommand.previous:
         if (_pausado) _togglePausa();
         _anterior();
-        break;
+        return true;
     }
+  }
+
+  /// Si se desactivan los comandos desde Config. durante el workout, se suelta
+  /// el micrófono enseguida (y se retoma si se vuelven a activar).
+  void _onConfigCambio() {
+    if (_config.comandosVoz == _comandosVoz) return;
+    _comandosVoz = _config.comandosVoz;
+    if (!_comandosVoz) {
+      unawaited(_voz.detener());
+    } else if (_inicioConfirmado && !_terminado) {
+      unawaited(_voz.iniciar());
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// «stop» y «play» hacen lo mismo que los botones de la MediaSession, así
+  /// se mantiene una única lógica para Assistant, pantalla bloqueada y voz.
+  void _manejarComandoVoz(VoiceCommand comando) {
+    final cambio = switch (comando) {
+      VoiceCommand.pause => _manejarComandoMedia(MediaCommand.pause),
+      VoiceCommand.play => _manejarComandoMedia(MediaCommand.play),
+    };
+    if (cambio) unawaited(_beeps.confirmacion());
   }
 
   @override
@@ -214,6 +268,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _wakeLock = widget.wakeLock ?? _wakeLockDelContexto();
     _media = widget.mediaControls ?? _mediaDelContexto();
     _mediaSub = _media.commands.listen(_manejarComandoMedia);
+    _voz = widget.voiceCommands ?? _vozDelContexto();
+    _vozSub = _voz.commands.listen(_manejarComandoVoz);
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
         .map((id) => service.getRutina(id))
@@ -221,11 +277,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         .toList();
 
     final config = context.read<ConfigService>();
+    _config = config;
+    config.addListener(_onConfigCambio);
     _descansoSegundos =
         widget.workout.descansoSegundos ?? config.descansoGlobalSegundos;
     _intervaloRepeticiones = config.intervaloRepeticiones;
     _segundosConteo = config.segundosConteo;
     _leerInstrucciones = config.leerInstrucciones;
+    _comandosVoz = config.comandosVoz;
 
     final guardado = _workoutService.getProgreso(widget.workout.id);
     if (guardado != null && _progresoEsValido(guardado)) {
@@ -245,12 +304,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _config.removeListener(_onConfigCambio);
     _instruccionToken++;
     _timer?.cancel();
     _descansoTimer?.cancel();
     _tts.detener();
     _beeps.dispose();
     _mediaSub?.cancel();
+    _vozSub?.cancel();
     _detenerMedia();
     unawaited(_wakeLock.liberar());
     super.dispose();
@@ -258,10 +319,24 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      // Si la app se cierra en segundo plano, el progreso tampoco se pierde.
+    if (state == AppLifecycleState.paused) {
+      // Pantalla bloqueada o app en segundo plano: se guarda el avance pero la
+      // escucha sigue viva. El servicio en primer plano con tipo `microphone`
+      // permite seguir reconociendo «stop»/«play» con la pantalla apagada.
       _guardarProgreso();
+      return;
+    }
+    if (state == AppLifecycleState.detached) {
+      _guardarProgreso();
+      unawaited(_voz.detener());
+      return;
+    }
+    if (state == AppLifecycleState.resumed &&
+        _comandosVoz &&
+        _inicioConfirmado &&
+        !_terminado) {
+      // `iniciar()` es idempotente: si ya se estaba escuchando no hace nada.
+      unawaited(_voz.iniciar());
     }
   }
 
@@ -367,6 +442,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _pausado = false;
       _terminado = false;
       _esperandoVoz = false;
+      _inicioRutinaDicho = false;
       _inicioConfirmado = false;
     });
     unawaited(_wakeLock.adquirir());
@@ -467,6 +543,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _auto = p.auto;
       _terminado = false;
       _esperandoVoz = false;
+      // Si se continúa en el primer paso, se dice «Inicio»; si ya venía a mitad
+      // de la rutina, no se repite.
+      _inicioRutinaDicho = p.instruccionIndice > 0;
     });
     unawaited(_wakeLock.adquirir());
     _iniciarMedia();
@@ -794,11 +873,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _esperandoVoz = true;
       _restante = null;
     });
-    unawaited(
-      _tts
-          .hablarInstruccion(_textoInstruccion(instruccion))
-          .then((_) => iniciarConteo()),
-    );
+    // Solo el primer paso de cada rutina anuncia «Inicio». Se marca antes de
+    // hablar para que un avance rápido del usuario no lo repita.
+    final decirInicio = _instruccionIndice == 0 && !_inicioRutinaDicho;
+    if (decirInicio) _inicioRutinaDicho = true;
+    final texto = decirInicio
+        ? 'Inicio. ${_textoInstruccion(instruccion)}'
+        : _textoInstruccion(instruccion);
+    unawaited(_tts.hablarInstruccion(texto).then((_) => iniciarConteo()));
   }
 
   void _siguienteInstruccion() {
@@ -823,6 +905,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _esperandoVoz = false;
     _timer?.cancel();
     _restante = null;
+    // Durante la preparación o un descanso, "Siguiente" debe saltar ese
+    // descanso y entrar en la rutina, no reiniciar el descanso.
+    if (_enDescanso) {
+      _avanzar();
+      return;
+    }
     if (_usaInstrucciones &&
         _instruccionIndice < _rutinaActual!.instrucciones.length - 1) {
       _siguienteInstruccion();
@@ -905,10 +993,38 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         _indice++;
         _instruccionIndice = 0;
         _repeticionesHechas = 0;
+        _inicioRutinaDicho = false;
       }
     });
     _actualizarMedia();
     _configurarTimer();
+  }
+
+  /// Vuelve al descanso que precedía a la rutina actual. Si es la primera,
+  /// vuelve a la preparación. Así "Anterior" también funciona desde el primer
+  /// paso de una rutina, en vez de detenerse ahí.
+  void _volverAlDescansoAnterior() {
+    final eraPrimeraRutina = _indice == 0;
+    _timer?.cancel();
+    _tts.detener();
+    _descansoTimer?.cancel();
+    _descansoTimer = null;
+    setState(() {
+      _instruccionIndice = 0;
+      _repeticionesHechas = 0;
+      _restante = null;
+      _pausado = false;
+      _inicioRutinaDicho = false;
+      if (!eraPrimeraRutina) {
+        _indice--;
+        _preparando = false;
+      }
+    });
+    if (eraPrimeraRutina) {
+      _iniciarPreparacion();
+    } else {
+      _iniciarDescanso();
+    }
   }
 
   void _anterior() {
@@ -923,6 +1039,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         _descansoRestante = null;
         _instruccionIndice = 0;
         _repeticionesHechas = 0;
+        _inicioRutinaDicho = false;
       });
       _actualizarMedia();
       _configurarTimer();
@@ -935,10 +1052,15 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _configurarInstruccion(_rutinaActual!.instrucciones[_instruccionIndice]);
       return;
     }
+    if (_descansoSegundos > 0) {
+      _volverAlDescansoAnterior();
+      return;
+    }
     if (_indice > 0) {
       _indice--;
       _instruccionIndice = 0;
       _repeticionesHechas = 0;
+      _inicioRutinaDicho = false;
       _configurarTimer();
       _actualizarMedia();
       setState(() {});
@@ -956,6 +1078,20 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     final m = seg ~/ 60;
     final s = seg % 60;
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  Widget _pistaComandosVoz() {
+    return const Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.mic_none, size: 14, color: Colors.white54),
+        SizedBox(width: 6),
+        Text(
+          'Voz: «stop» pausa · «play» reanuda',
+          style: TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+      ],
+    );
   }
 
   @override
@@ -1244,6 +1380,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                         ),
                       ],
                     ),
+                    if (_comandosVoz) ...[
+                      const SizedBox(height: 10),
+                      _pistaComandosVoz(),
+                    ],
                     if (!_preparando) ...[
                       const SizedBox(height: 8),
                       TextButton.icon(
@@ -1258,21 +1398,29 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                   ],
                 ),
               ),
-              if (_descansoRestante != null &&
+              // El número grande es solo decorativo: IgnorePointer deja pasar
+              // los toques a Pausar/Reanudar. Si está en pausa se oculta, para
+              // que no quede un número congelado tapando los controles al
+              // volver a la app (por ejemplo tras decir «stop» con la pantalla
+              // bloqueada).
+              if (!_pausado &&
+                  _descansoRestante != null &&
                   _descansoRestante! <= _segundosConteo)
                 Positioned.fill(
-                  child: Container(
-                    color: Colors.black54,
-                    alignment: Alignment.center,
-                    child: Text(
-                      '${_descansoRestante}',
-                      style: TextStyle(
-                        color: _descansoRestante == 0
-                            ? Colors.redAccent
-                            : Colors.white,
-                        fontSize: 140,
-                        fontWeight: FontWeight.bold,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                  child: IgnorePointer(
+                    child: Container(
+                      color: Colors.black54,
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${_descansoRestante}',
+                        style: TextStyle(
+                          color: _descansoRestante == 0
+                              ? Colors.redAccent
+                              : Colors.white,
+                          fontSize: 140,
+                          fontWeight: FontWeight.bold,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ),
@@ -1388,7 +1536,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                           ),
                         ),
                       ),
-                    if ((instruccion == null
+                    if (!_pausado &&
+                        (instruccion == null
                             ? r.duracion > 0
                             : instruccion.porTiempo) &&
                         _restante != null &&
@@ -1635,7 +1784,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                   children: [
                                     if (_indice > 0 ||
                                         (instruccion != null &&
-                                            _instruccionIndice > 0))
+                                            _instruccionIndice > 0) ||
+                                        _descansoSegundos > 0)
                                       IconButton(
                                         icon: const Icon(
                                           Icons.skip_previous,
@@ -1702,6 +1852,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                     ),
                                   ],
                                 ),
+                                if (_comandosVoz) ...[
+                                  const SizedBox(height: 4),
+                                  _pistaComandosVoz(),
+                                ],
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [

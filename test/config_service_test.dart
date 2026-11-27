@@ -53,6 +53,22 @@ void main() {
     expect(config.velocidadVoz, 1.5);
   });
 
+  test(
+    'los comandos de voz están activos por defecto y se pueden desactivar',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final config = ConfigService();
+      await config.ready;
+
+      expect(config.comandosVoz, isTrue);
+      await config.setComandosVoz(false);
+
+      final recargado = ConfigService();
+      await recargado.ready;
+      expect(recargado.comandosVoz, isFalse);
+    },
+  );
+
   test('los ajustes tienen un mínimo de un segundo', () async {
     SharedPreferences.setMockInitialValues({});
     final config = ConfigService();

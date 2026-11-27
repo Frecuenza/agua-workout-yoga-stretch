@@ -17,6 +17,11 @@ class BeepService {
   /// Sonido del último segundo / 0: dos tonos ascendentes, distinto de los otros.
   Future<void> fin() => _reproducir('fin', const [(1200, 140), (1700, 260)]);
 
+  /// Confirmación corta de que se aceptó «stop»/«play» por voz. Es el único
+  /// pitido que debe oírse al usar comandos: el del reconocedor se silencia.
+  Future<void> confirmacion() =>
+      _reproducir('confirmacion', const [(900, 70), (1350, 90)]);
+
   Future<void> _reproducir(String clave, List<(int, int)> tonos) async {
     try {
       final bytes = _cache.putIfAbsent(clave, () => _wav(tonos));

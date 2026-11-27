@@ -6,12 +6,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 
 /**
@@ -52,7 +55,21 @@ class WorkoutPlayerService : Service() {
             )
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() = manejarPlay()
+
+                // Frases como "start workout" / "play workout" pueden llegar
+                // como búsqueda o media id en lugar de un onPlay simple.
+                override fun onPlayFromSearch(query: String?, extras: Bundle?) =
+                    manejarPlay()
+
+                override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) =
+                    manejarPlay()
+
                 override fun onPause() = manejarPause()
+
+                // Google Assistant interpreta "stop" como ACTION_STOP. Para un
+                // workout eso debe pausar, no cerrar la sesión ni perder avance.
+                override fun onStop() = manejarPause()
+
                 override fun onSkipToNext() {
                     WorkoutBridge.invoke("onSkipToNext")
                 }
@@ -60,11 +77,9 @@ class WorkoutPlayerService : Service() {
                 override fun onSkipToPrevious() {
                     WorkoutBridge.invoke("onSkipToPrevious")
                 }
-
-                override fun onStop() {
-                    stopSelf()
-                }
             })
+            // Tocar el reproductor de la pantalla bloqueada abre la app.
+            setSessionActivity(actividadPending())
             isActive = true
         }
         actualizarMetadata()
@@ -77,7 +92,7 @@ class WorkoutPlayerService : Service() {
                 title = intent.getStringExtra(EXTRA_TITLE) ?: "Workout"
                 subtitle = intent.getStringExtra(EXTRA_SUBTITLE) ?: ""
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, false)
-                startForeground(NOTIFICATION_ID, construirNotificacion())
+                iniciarPrimerPlano()
                 actualizarMetadata()
                 actualizarEstado()
             }
@@ -93,9 +108,30 @@ class WorkoutPlayerService : Service() {
             ACTION_PAUSE -> manejarPause()
             ACTION_NEXT -> WorkoutBridge.invoke("onSkipToNext")
             ACTION_PREVIOUS -> WorkoutBridge.invoke("onSkipToPrevious")
-            ACTION_STOP -> stopSelf()
+            ACTION_STOP -> manejarPause()
         }
         return START_STICKY
+    }
+
+    /**
+     * Android 14+ exige declarar el tipo en la propia llamada a startForeground.
+     * Se piden a la vez `mediaPlayback` (reproductor) y `microphone` (comandos
+     * de voz con la pantalla bloqueada).
+     */
+    private fun iniciarPrimerPlano() {
+        val notificacion = construirNotificacion()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val tipos = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            try {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notificacion, tipos)
+            } catch (_: SecurityException) {
+                // Si el micrófono aún no fue concedido, al menos queda el reproductor.
+                startForeground(NOTIFICATION_ID, notificacion)
+            }
+        } else {
+            startForeground(NOTIFICATION_ID, notificacion)
+        }
     }
 
     private fun leerExtras(intent: Intent) {
@@ -142,17 +178,19 @@ class WorkoutPlayerService : Service() {
         )
     }
 
-    private fun construirNotificacion(): android.app.Notification {
+    private fun actividadPending(): PendingIntent {
         val abrir = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val abrirPending = PendingIntent.getActivity(
+        return PendingIntent.getActivity(
             this,
             0,
             abrir,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
 
+    private fun construirNotificacion(): android.app.Notification {
         val playPauseIcon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
         val playPauseAccion = if (playing) "Pausar" else "Reanudar"
         val playPauseIntent =
@@ -162,7 +200,7 @@ class WorkoutPlayerService : Service() {
             .setSmallIcon(R.drawable.ic_play)
             .setContentTitle(title)
             .setContentText(subtitle)
-            .setContentIntent(abrirPending)
+            .setContentIntent(actividadPending())
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setStyle(

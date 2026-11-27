@@ -4,11 +4,12 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yoga_app/models/rutina.dart';
 import 'package:yoga_app/models/workout.dart';
+import 'package:yoga_app/screens/rutina_form_screen.dart';
 import 'package:yoga_app/screens/workout_form_screen.dart';
 import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
-Future<void> _pump(
+Future<WorkoutService> _pump(
   WidgetTester tester, {
   required List<Rutina> rutinas,
   List<Workout> workouts = const [],
@@ -39,6 +40,7 @@ Future<void> _pump(
     ),
   );
   await tester.pump();
+  return workoutService;
 }
 
 Finder _pantalla() => find.ancestor(
@@ -209,5 +211,75 @@ void main() {
       scrollable: lista,
     );
     expect(_rutina('Rutina 01'), findsOneWidget);
+  });
+
+  testWidgets('reordenar guarda el orden sin error de Material', (
+    tester,
+  ) async {
+    final service = await _pump(
+      tester,
+      rutinas: [
+        Rutina(id: 'r1', nombre: 'Rutina 01', duracion: 30, repeticiones: 0),
+        Rutina(id: 'r2', nombre: 'Rutina 02', duracion: 20, repeticiones: 0),
+      ],
+      workouts: [
+        Workout(id: 'w', nombre: 'Workout', rutinaIds: const ['r1', 'r2']),
+      ],
+      workout: Workout(
+        id: 'w',
+        nombre: 'Workout',
+        rutinaIds: const ['r1', 'r2'],
+      ),
+    );
+
+    final handles = find.byType(ReorderableDragStartListener);
+    expect(handles, findsNWidgets(2));
+    final gesture = await tester.startGesture(tester.getCenter(handles.at(0)));
+    await gesture.moveBy(const Offset(0, 10));
+    await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(0, 60));
+    await tester.pumpAndSettle();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Guardar Workout'));
+    await tester.pumpAndSettle();
+    expect(service.workouts.single.rutinaIds, ['r2', 'r1']);
+  });
+
+  testWidgets('tocar una rutina abre su editor', (tester) async {
+    await _pump(
+      tester,
+      rutinas: [
+        Rutina(id: 'r1', nombre: 'Rutina 01', duracion: 30, repeticiones: 0),
+      ],
+      workout: Workout(id: 'w', nombre: 'Workout', rutinaIds: const ['r1']),
+    );
+
+    await tester.tap(find.text('Rutina 01'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RutinaFormScreen), findsOneWidget);
+    expect(find.text('Editar Rutina'), findsOneWidget);
+  });
+
+  testWidgets('quitar una rutina no abre su editor', (tester) async {
+    await _pump(
+      tester,
+      rutinas: [
+        Rutina(id: 'r1', nombre: 'Rutina 01', duracion: 30, repeticiones: 0),
+      ],
+      workout: Workout(id: 'w', nombre: 'Workout', rutinaIds: const ['r1']),
+    );
+
+    await tester.tap(find.byTooltip('Quitar del workout'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RutinaFormScreen), findsNothing);
+    expect(find.text('Rutina 01'), findsNothing);
   });
 }

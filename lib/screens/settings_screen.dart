@@ -325,6 +325,20 @@ class SettingsScreen extends StatelessWidget {
               );
             },
           ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              return SwitchListTile(
+                secondary: const Icon(Icons.mic),
+                title: const Text('Comandos de voz'),
+                subtitle: const Text(
+                  'Decí «stop» para pausar y «play» para reanudar '
+                  '(usa el micrófono durante el workout)',
+                ),
+                value: config.comandosVoz,
+                onChanged: (value) => config.setComandosVoz(value),
+              );
+            },
+          ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.upload_file),
