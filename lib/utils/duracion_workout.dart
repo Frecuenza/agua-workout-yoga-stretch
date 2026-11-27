@@ -41,19 +41,9 @@ int _segundosRutina(Rutina rutina, int intervaloRepeticiones) {
   return rutina.repeticiones * intervalo;
 }
 
-/// Formato compacto para el listado: `90` → `1 min 30 s`, `3600` → `1 h`.
+/// Minutos enteros para el listado: se descartan los segundos (`125` →
+/// `2 min`, `3660` → `61 min`).
 String formatearDuracionTotal(int segundos) {
-  if (segundos <= 0) return '0 s';
-  final horas = segundos ~/ 3600;
-  final minutos = (segundos % 3600) ~/ 60;
-  final restantes = segundos % 60;
-  if (horas > 0) {
-    if (minutos == 0) return '$horas h';
-    return '$horas h $minutos min';
-  }
-  if (minutos > 0) {
-    if (restantes == 0) return '$minutos min';
-    return '$minutos min $restantes s';
-  }
-  return '$restantes s';
+  final minutos = segundos < 0 ? 0 : segundos ~/ 60;
+  return '$minutos min';
 }

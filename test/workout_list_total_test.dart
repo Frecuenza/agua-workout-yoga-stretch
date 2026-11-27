@@ -33,7 +33,7 @@ void main() {
 
     // 90 s + (5 x 3 s) + 2 descansos de 10 s (preparación y entre rutinas).
     expect(total, 125);
-    expect(formatearDuracionTotal(total), '2 min 5 s');
+    expect(formatearDuracionTotal(total), '2 min');
   });
 
   test('las instrucciones suman tiempo y repeticiones', () {
@@ -62,8 +62,8 @@ void main() {
     );
 
     expect(total, 22);
-    expect(formatearDuracionTotal(22), '22 s');
-    expect(formatearDuracionTotal(3660), '1 h 1 min');
+    expect(formatearDuracionTotal(22), '0 min');
+    expect(formatearDuracionTotal(3660), '61 min');
   });
 
   testWidgets('el listado muestra el total con el descanso global', (
@@ -98,14 +98,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 60 s + 2 x 3 s + 2 descansos globales de 30 s = 126 s.
-    expect(find.textContaining('Total aprox.: 2 min 6 s'), findsOneWidget);
+    // 60 s + 2 x 3 s + 2 descansos globales de 30 s = 126 s → 2 min.
+    expect(find.textContaining('2 rut 2 min'), findsOneWidget);
+    expect(find.textContaining('Total aprox.'), findsNothing);
 
     await workouts.updateWorkout(
       workouts.workouts.first.copyWith(descansoSegundos: 5),
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Total aprox.: 1 min 16 s'), findsOneWidget);
+    // 60 s + 6 s + 2 x 5 s = 76 s → 1 min.
+    expect(find.textContaining('2 rut 1 min'), findsOneWidget);
   });
 }

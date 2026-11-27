@@ -113,8 +113,8 @@ class WorkoutListScreen extends StatelessWidget {
                     ),
                     title: Text(w.nombre),
                     subtitle: Text(
-                      '${w.rutinaIds.length} ${w.rutinaIds.length == 1 ? 'rutina' : 'rutinas'}'
-                      ' · Total aprox.: ${formatearDuracionTotal(totalSegundos)}'
+                      '${w.rutinaIds.length} rut '
+                      '${formatearDuracionTotal(totalSegundos)}'
                       '${w.descripcion != null && w.descripcion!.isNotEmpty ? ' · ${w.descripcion}' : ''}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
