@@ -269,15 +269,22 @@ sueltas en español (*«para»*, *«reanuda»*). El reconocedor usa **inglés
 idioma español del dispositivo las transcribía mal. Se aceptan resultados
 parciales para reaccionar sin esperar a que termine la frase.
 
-La escucha se reinicia automáticamente después de cada silencio, pero las
-sesiones se mantienen abiertas unos segundos y los reinicios se espacian para
-evitar el pitido constante del reconocedor de Android. Ese pitido es del
-reconocimiento del sistema (no de los sonidos del workout): mientras la escucha
-está activa se silencia temporalmente `STREAM_SYSTEM` y se restaura al salir,
-pausar la app o terminar el workout. Se detiene al salir, al terminar
-el workout o al desactivar la opción. La primera vez se pide `RECORD_AUDIO` en
-runtime; si se rechaza, el workout sigue funcionando con los botones y con
-Google Assistant. En Web no se usa el micrófono.
+La escucha se reinicia **en ~250 ms** después de cada silencio o error, sin
+cortar la sesión cuando se reconoce una orden: cualquier hueco hacía que se
+perdiera la palabra dicha justo en ese momento. Ese pitido es del reconocimiento
+del sistema (no de los sonidos del workout): mientras la escucha está activa se
+silencia temporalmente `STREAM_SYSTEM` y se restaura al salir o terminar el
+workout.
+
+Los comandos **también funcionan con la pantalla bloqueada**. El servicio en
+primer plano del reproductor declara el tipo `microphone` además de
+`mediaPlayback`, y el wake lock mantiene la cuenta activa; por eso se puede decir
+*«stop»*/*«play»* con el teléfono bloqueado y el reproductor sigue visible en la
+pantalla de bloqueo con **Anterior / Pausar-Reanudar / Siguiente** (tocar el
+reproductor abre la app). La escucha se detiene al salir, al terminar el workout
+o al desactivar la opción. La primera vez se pide `RECORD_AUDIO` en runtime; si
+se rechaza, el workout sigue funcionando con los botones y con Google Assistant.
+En Web no se usa el micrófono.
 
 Android 13+ exige permiso para mostrar notificaciones: la primera vez que se
 inicia un workout se pide `POST_NOTIFICATIONS`. Si se rechaza, el entrenamiento
@@ -292,7 +299,8 @@ Permisos declarados en `android/app/src/main/AndroidManifest.xml`:
 | `android.permission.WAKE_LOCK` | Mantener la cuenta activa con la pantalla apagada. Es un permiso *normal*: no se solicita en runtime. |
 | `android.permission.POST_NOTIFICATIONS` | Mostrar la notificación con los controles (se pide en runtime en Android 13+). |
 | `android.permission.FOREGROUND_SERVICE` | Ejecutar el servicio del reproductor. |
-| `android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Tipo de foreground service en Android 14+. |
+| `android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Tipo de foreground service para el reproductor en Android 14+. |
+| `android.permission.FOREGROUND_SERVICE_MICROPHONE` | Permite seguir reconociendo la voz desde el foreground service con la pantalla bloqueada (Android 14+). |
 | `android.permission.RECORD_AUDIO` | Comandos de voz «stop»/«play» dentro de la app (se pide en runtime; se puede desactivar en Configuración). |
 
 **No se declaran permisos de almacenamiento** (`READ_EXTERNAL_STORAGE`,

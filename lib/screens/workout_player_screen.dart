@@ -308,17 +308,23 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      // Si la app se cierra en segundo plano, el progreso tampoco se pierde.
+    if (state == AppLifecycleState.paused) {
+      // Pantalla bloqueada o app en segundo plano: se guarda el avance pero la
+      // escucha sigue viva. El servicio en primer plano con tipo `microphone`
+      // permite seguir reconociendo «stop»/«play» con la pantalla apagada.
       _guardarProgreso();
-      // No hace falta escuchar con la app en background y así se devuelve el
-      // sonido del sistema a su estado normal.
+      return;
+    }
+    if (state == AppLifecycleState.detached) {
+      _guardarProgreso();
       unawaited(_voz.detener());
-    } else if (state == AppLifecycleState.resumed &&
+      return;
+    }
+    if (state == AppLifecycleState.resumed &&
         _comandosVoz &&
         _inicioConfirmado &&
         !_terminado) {
+      // `iniciar()` es idempotente: si ya se estaba escuchando no hace nada.
       unawaited(_voz.iniciar());
     }
   }

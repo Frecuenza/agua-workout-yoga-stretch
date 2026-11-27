@@ -20,10 +20,12 @@ class MainActivity : FlutterActivity() {
         private const val VOICE_CHANNEL = "com.example.yoga_app/voice_commands"
         private const val WAKE_LOCK_TAG = "WorkoutApp:WorkoutTimer"
         private const val REQUEST_POST_NOTIFICATIONS = 2001
+        private const val REQUEST_RECORD_AUDIO = 2002
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingMicPermissionResult: MethodChannel.Result? = null
     private var sistemaSilenciado = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -94,6 +96,10 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
 
+                // Se pide antes de iniciar el reconocimiento (y por tanto antes
+                // de que el servicio use el tipo `microphone` en segundo plano).
+                "requestRecordAudio" -> solicitarPermisoMicrofono(result)
+
                 else -> result.notImplemented()
             }
         }
@@ -125,7 +131,31 @@ class MainActivity : FlutterActivity() {
                     grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingPermissionResult?.success(otorgado)
             pendingPermissionResult = null
+        } else if (requestCode == REQUEST_RECORD_AUDIO) {
+            val otorgado =
+                grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingMicPermissionResult?.success(otorgado)
+            pendingMicPermissionResult = null
         }
+    }
+
+    private fun solicitarPermisoMicrofono(result: MethodChannel.Result) {
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        pendingMicPermissionResult?.success(false)
+        pendingMicPermissionResult = result
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.RECORD_AUDIO),
+            REQUEST_RECORD_AUDIO,
+        )
     }
 
     private fun solicitarPermisoNotificaciones(result: MethodChannel.Result) {

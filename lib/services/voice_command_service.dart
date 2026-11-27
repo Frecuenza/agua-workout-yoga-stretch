@@ -21,8 +21,7 @@ abstract class SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
-    Duration pauseFor = const Duration(seconds: 8),
-    Duration listenFor = const Duration(seconds: 60),
+    Duration pauseFor = const Duration(seconds: 4),
   });
 
   Future<void> detener();
@@ -54,10 +53,11 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
-    Duration pauseFor = const Duration(seconds: 8),
-    Duration listenFor = const Duration(seconds: 60),
+    Duration pauseFor = const Duration(seconds: 4),
   }) async {
-    await _speech.listen(
+    // Sin `listenFor`: la sesión termina por silencio/error, nunca a mitad de
+    // una frase por un temporizador fijo.
+    final escuchando = await _speech.listen(
       onResult: (resultado) =>
           onResultado(resultado.recognizedWords, resultado.finalResult),
       partialResults: true,
@@ -67,14 +67,16 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
         listenMode: ListenMode.confirmation,
         localeId: localeId,
         pauseFor: pauseFor,
-        listenFor: listenFor,
         contextualPhrases: const ['stop', 'play', 'start', 'pause'],
       ),
     );
+    if (!escuchando) {
+      throw StateError('El reconocedor no pudo iniciar la escucha');
+    }
   }
 
   @override
-  Future<void> detener() => _speech.stop();
+  Future<void> detener() => _speech.cancel();
 }
 
 /// Reconocedor sin efecto para Web, tests o plataformas sin micrófono.
@@ -91,8 +93,7 @@ class NoOpSpeechRecognizer implements SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
-    Duration pauseFor = const Duration(seconds: 8),
-    Duration listenFor = const Duration(seconds: 60),
+    Duration pauseFor = const Duration(seconds: 4),
   }) async {}
 
   @override
@@ -102,17 +103,18 @@ class NoOpSpeechRecognizer implements SpeechRecognizer {
 /// Escucha permanente mientras el reproductor está abierto y traduce frases
 /// como «stop» / «play» en comandos de pausa y reanudación.
 ///
-/// El reconocimiento se reinicia automáticamente después de cada silencio o
-/// error transitorio: Android cierra la sesión cuando deja de detectar voz.
-/// Las sesiones se mantienen abiertas varios segundos (y los reinicios se
-/// espacian) para no disparar el pitido del sistema a cada momento.
+/// El reconocimiento se reinicia casi de inmediato después de cada silencio o
+/// error: Android cierra la sesión cuando deja de detectar voz y cualquier
+/// hueco hace que se pierda la palabra que se dice justo en ese momento. El
+/// pitido del reconocedor está silenciado mientras la escucha está activa, así
+/// que no hace falta espaciar los reinicios.
 class VoiceCommandService {
   static const MethodChannel _canal = MethodChannel(
     'com.example.yoga_app/voice_commands',
   );
-  static const Duration _reinicio = Duration(seconds: 2);
-  static const Duration _reinicioTrasComando = Duration(seconds: 4);
-  static const Duration _reinicioError = Duration(seconds: 6);
+  static const Duration _reinicio = Duration(milliseconds: 250);
+  static const Duration _reinicioError = Duration(milliseconds: 800);
+  static const Duration _reinicioPermanente = Duration(seconds: 5);
   static const Duration _dedupe = Duration(milliseconds: 3000);
 
   final SpeechRecognizer _recognizer;
@@ -123,6 +125,7 @@ class VoiceCommandService {
   bool _activo = false;
   bool _inicializado = false;
   bool _escuchaSolicitada = false;
+  bool _permisoMicrofonoSolicitado = false;
   VoiceCommand? _ultimoComando;
   DateTime? _ultimoComandoEn;
 
@@ -206,11 +209,32 @@ class VoiceCommandService {
     } catch (_) {}
   }
 
+  /// En Android 14+ el servicio en primer plano con tipo `microphone` exige
+  /// `RECORD_AUDIO` concedido. Se pide aquí antes de que el reconocedor intente
+  /// abrir el micrófono (también con la pantalla apagada).
+  Future<bool> _pedirPermisoMicrofono() async {
+    if (kIsWeb || _permisoMicrofonoSolicitado) return true;
+    try {
+      final concedido = await _canal.invokeMethod<bool>('requestRecordAudio');
+      // En tests/Web no hay canal nativo: se continúa con el reconocedor inyectado.
+      if (concedido == false) return false;
+    } catch (_) {
+      // Sin canal nativo no hay permiso que pedir.
+    }
+    _permisoMicrofonoSolicitado = true;
+    return true;
+  }
+
   /// Pide permiso de micrófono (si hace falta) y empieza a escuchar.
   /// Devuelve `false` en Web o si el usuario rechaza el permiso.
   Future<bool> iniciar() async {
     if (kIsWeb) return false;
     if (_activo) return true;
+
+    if (!await _pedirPermisoMicrofono()) {
+      _activo = false;
+      return false;
+    }
     _activo = true;
 
     if (!_inicializado) {
@@ -261,7 +285,8 @@ class VoiceCommandService {
     _ultimoComando = comando;
     _ultimoComandoEn = ahora;
     _controller.add(comando);
-    _programarReinicio();
+    // No se reinicia aquí: la sesión actual sigue viva y un reinicio crearía
+    // un hueco justo cuando el usuario puede decir la siguiente orden.
   }
 
   void _onStatus(String estado) {
@@ -272,24 +297,19 @@ class VoiceCommandService {
     if (estado == SpeechToText.doneStatus ||
         estado == SpeechToText.notListeningStatus) {
       _escuchaSolicitada = false;
-      _programarReinicio();
+      _programarReinicio(_reinicio);
     }
   }
 
   void _onError(String mensaje, bool permanente) {
     _escuchaSolicitada = false;
-    _programarReinicio(permanente ? _reinicioError : _reinicio);
+    _programarReinicio(permanente ? _reinicioPermanente : _reinicioError);
   }
 
-  void _programarReinicio([Duration? retardo]) {
-    final recienHuboComando =
-        _ultimoComandoEn != null &&
-        DateTime.now().difference(_ultimoComandoEn!) < _dedupe;
-    final espera =
-        retardo ?? (recienHuboComando ? _reinicioTrasComando : _reinicio);
+  void _programarReinicio(Duration retardo) {
     _reinicioTimer?.cancel();
     if (!_activo) return;
-    _reinicioTimer = Timer(espera, () {
+    _reinicioTimer = Timer(retardo, () {
       unawaited(_escuchar());
     });
   }

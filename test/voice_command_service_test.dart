@@ -27,8 +27,7 @@ class _RecognizerFalso implements SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
-    Duration pauseFor = const Duration(seconds: 8),
-    Duration listenFor = const Duration(seconds: 60),
+    Duration pauseFor = const Duration(seconds: 4),
   }) async {
     escuchas++;
     this.localeId = localeId;
@@ -90,7 +89,7 @@ void main() {
     expect(recognizer.inicializaciones, 1);
     expect(recognizer.escuchas, 1);
     expect(recognizer.localeId, 'en-US');
-    expect(recognizer.pauseFor, const Duration(seconds: 8));
+    expect(recognizer.pauseFor, const Duration(seconds: 4));
 
     // Un resultado parcial ya alcanza para pausar, sin esperar al final.
     recognizer.decir('stop', esFinal: false);
@@ -109,14 +108,35 @@ void main() {
     servicio.dispose();
   });
 
-  test('reinicia la escucha tras un silencio sin llenar de pitidos', () async {
+  test('reinicia enseguida tras un silencio sin dejar hueco', () async {
     final recognizer = _RecognizerFalso();
     final servicio = VoiceCommandService(recognizer: recognizer);
 
     expect(await servicio.iniciar(), isTrue);
     recognizer.terminar();
-    await Future<void>.delayed(const Duration(milliseconds: 2200));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
     expect(recognizer.escuchas, 2);
+
+    await servicio.detener();
+    servicio.dispose();
+  });
+
+  test('un comando no corta la sesión ni abre un hueco de escucha', () async {
+    final recognizer = _RecognizerFalso();
+    final servicio = VoiceCommandService(recognizer: recognizer);
+    final comandos = <VoiceCommand>[];
+    servicio.commands.listen(comandos.add);
+
+    expect(await servicio.iniciar(), isTrue);
+    recognizer.decir('stop', esFinal: false);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    // Sigue la misma sesión: no se reinicia por haber reconocido «stop».
+    expect(recognizer.escuchas, 1);
+    expect(comandos, [VoiceCommand.pause]);
+
+    // La siguiente orden se reconoce sin esperar a que termine la anterior.
+    recognizer.decir('play', esFinal: false);
+    expect(comandos, [VoiceCommand.pause, VoiceCommand.play]);
 
     await servicio.detener();
     servicio.dispose();
