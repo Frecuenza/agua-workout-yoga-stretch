@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.ActivityCompat
@@ -16,12 +17,14 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val WAKE_LOCK_CHANNEL = "com.example.yoga_app/wakelock"
         private const val MEDIA_CHANNEL = "com.example.yoga_app/media_controls"
+        private const val VOICE_CHANNEL = "com.example.yoga_app/voice_commands"
         private const val WAKE_LOCK_TAG = "WorkoutApp:WorkoutTimer"
         private const val REQUEST_POST_NOTIFICATIONS = 2001
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var sistemaSilenciado = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -71,6 +74,43 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            VOICE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                // El reconocedor de Android reproduce un pitido al abrir y
+                // cerrar cada sesión. Se silencia solo STREAM_SYSTEM mientras
+                // la app está escuchando; los sonidos del workout usan otro
+                // stream y no se afectan.
+                "muteSystem" -> {
+                    silenciarSonidoDelSistema()
+                    result.success(null)
+                }
+
+                "unmuteSystem" -> {
+                    restaurarSonidoDelSistema()
+                    result.success(null)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun silenciarSonidoDelSistema() {
+        if (sistemaSilenciado) return
+        val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
+        sistemaSilenciado = true
+    }
+
+    private fun restaurarSonidoDelSistema() {
+        if (!sistemaSilenciado) return
+        val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0)
+        sistemaSilenciado = false
     }
 
     override fun onRequestPermissionsResult(
@@ -151,6 +191,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         liberarWakeLock()
+        restaurarSonidoDelSistema()
         WorkoutBridge.setChannel(null)
         stopService(Intent(this, WorkoutPlayerService::class.java))
         super.onDestroy()

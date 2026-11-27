@@ -263,11 +263,21 @@ defecto):
 - **«stop»** (o *pause*) → **pausa** el workout y conserva el avance.
 - **«play»** (o *start* / *resume*) → **reanuda** el entrenamiento.
 
-También funcionan frases cortas como *«stop workout»* o *«ok play»*. La escucha
-se reinicia automáticamente después de cada silencio, y se detiene al salir, al
-terminar el workout o al desactivar la opción. La primera vez se pide
-`RECORD_AUDIO` en runtime; si se rechaza, el workout sigue funcionando con los
-botones y con Google Assistant. En Web no se usa el micrófono.
+También funcionan frases cortas como *«stop workout»* o *«ok play»*, y palabras
+sueltas en español (*«para»*, *«reanuda»*). El reconocedor usa **inglés
+(`en-US`)** porque las órdenes principales son palabras en inglés: con el
+idioma español del dispositivo las transcribía mal. Se aceptan resultados
+parciales para reaccionar sin esperar a que termine la frase.
+
+La escucha se reinicia automáticamente después de cada silencio, pero las
+sesiones se mantienen abiertas unos segundos y los reinicios se espacian para
+evitar el pitido constante del reconocedor de Android. Ese pitido es del
+reconocimiento del sistema (no de los sonidos del workout): mientras la escucha
+está activa se silencia temporalmente `STREAM_SYSTEM` y se restaura al salir,
+pausar la app o terminar el workout. Se detiene al salir, al terminar
+el workout o al desactivar la opción. La primera vez se pide `RECORD_AUDIO` en
+runtime; si se rechaza, el workout sigue funcionando con los botones y con
+Google Assistant. En Web no se usa el micrófono.
 
 Android 13+ exige permiso para mostrar notificaciones: la primera vez que se
 inicia un workout se pide `POST_NOTIFICATIONS`. Si se rechaza, el entrenamiento

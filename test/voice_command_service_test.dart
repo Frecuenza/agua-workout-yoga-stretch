@@ -11,6 +11,7 @@ class _RecognizerFalso implements SpeechRecognizer {
   int escuchas = 0;
   int detenciones = 0;
   String? localeId;
+  Duration? pauseFor;
 
   @override
   Future<bool> inicializar({
@@ -26,9 +27,12 @@ class _RecognizerFalso implements SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
+    Duration pauseFor = const Duration(seconds: 8),
+    Duration listenFor = const Duration(seconds: 60),
   }) async {
     escuchas++;
     this.localeId = localeId;
+    this.pauseFor = pauseFor;
     _onResultado = onResultado;
     _onStatus?.call(SpeechToText.listeningStatus);
   }
@@ -56,6 +60,7 @@ void main() {
       VoiceCommandService.comandoDesdeTexto('ok pause workout'),
       VoiceCommand.pause,
     );
+    expect(VoiceCommandService.comandoDesdeTexto('estop'), VoiceCommand.pause);
     expect(VoiceCommandService.comandoDesdeTexto('play'), VoiceCommand.play);
     expect(
       VoiceCommandService.comandoDesdeTexto('start workout'),
@@ -68,41 +73,54 @@ void main() {
     expect(VoiceCommandService.comandoDesdeTexto('sentadillas'), isNull);
   });
 
-  test(
-    'escucha, emite comandos y se reinicia al terminar una sesión',
-    () async {
-      final recognizer = _RecognizerFalso();
-      final servicio = VoiceCommandService(recognizer: recognizer);
-      final comandos = <VoiceCommand>[];
-      servicio.commands.listen(comandos.add);
+  test('acepta español solo cuando se dice la palabra suelta', () {
+    expect(VoiceCommandService.comandoDesdeTexto('para'), VoiceCommand.pause);
+    expect(VoiceCommandService.comandoDesdeTexto('reanúa'), VoiceCommand.play);
+    // "para" dentro de una descripción no debe pausar el workout.
+    expect(VoiceCommandService.comandoDesdeTexto('para la postura'), isNull);
+  });
 
-      expect(await servicio.iniciar(), isTrue);
-      expect(recognizer.inicializaciones, 1);
-      expect(recognizer.escuchas, 1);
-      expect(recognizer.localeId, isNotEmpty);
+  test('usa inglés y resultados parciales para reaccionar rápido', () async {
+    final recognizer = _RecognizerFalso();
+    final servicio = VoiceCommandService(recognizer: recognizer);
+    final comandos = <VoiceCommand>[];
+    servicio.commands.listen(comandos.add);
 
-      recognizer.decir('stop', esFinal: false);
-      expect(comandos, isEmpty);
+    expect(await servicio.iniciar(), isTrue);
+    expect(recognizer.inicializaciones, 1);
+    expect(recognizer.escuchas, 1);
+    expect(recognizer.localeId, 'en-US');
+    expect(recognizer.pauseFor, const Duration(seconds: 8));
 
-      recognizer.decir('Stop');
-      recognizer.decir('stop workout'); // duplicado: no debe repetirse
-      recognizer.decir('hola');
-      expect(comandos, [VoiceCommand.pause]);
+    // Un resultado parcial ya alcanza para pausar, sin esperar al final.
+    recognizer.decir('stop', esFinal: false);
+    recognizer.decir('stop workout'); // duplicado: no debe repetirse
+    recognizer.decir('hola');
+    expect(comandos, [VoiceCommand.pause]);
 
-      recognizer.decir('play');
-      expect(comandos, [VoiceCommand.pause, VoiceCommand.play]);
+    // Distinto comando dentro del plazo de deduplicación sí se acepta.
+    recognizer.decir('play');
+    expect(comandos, [VoiceCommand.pause, VoiceCommand.play]);
 
-      recognizer.terminar();
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      expect(recognizer.escuchas, 2);
+    await servicio.detener();
+    recognizer.decir('play');
+    expect(comandos, hasLength(2));
+    expect(recognizer.detenciones, 1);
+    servicio.dispose();
+  });
 
-      await servicio.detener();
-      recognizer.decir('play');
-      expect(comandos, hasLength(2));
-      expect(recognizer.detenciones, 1);
-      servicio.dispose();
-    },
-  );
+  test('reinicia la escucha tras un silencio sin llenar de pitidos', () async {
+    final recognizer = _RecognizerFalso();
+    final servicio = VoiceCommandService(recognizer: recognizer);
+
+    expect(await servicio.iniciar(), isTrue);
+    recognizer.terminar();
+    await Future<void>.delayed(const Duration(milliseconds: 2200));
+    expect(recognizer.escuchas, 2);
+
+    await servicio.detener();
+    servicio.dispose();
+  });
 
   test('no escucha si el reconocedor no se pudo inicializar', () async {
     final recognizer = _RecognizerFalso()..inicializara = false;

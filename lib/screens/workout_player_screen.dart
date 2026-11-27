@@ -312,6 +312,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         state == AppLifecycleState.detached) {
       // Si la app se cierra en segundo plano, el progreso tampoco se pierde.
       _guardarProgreso();
+      // No hace falta escuchar con la app en background y así se devuelve el
+      // sonido del sistema a su estado normal.
+      unawaited(_voz.detener());
+    } else if (state == AppLifecycleState.resumed &&
+        _comandosVoz &&
+        _inicioConfirmado &&
+        !_terminado) {
+      unawaited(_voz.iniciar());
     }
   }
 

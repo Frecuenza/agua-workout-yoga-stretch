@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 /// Comandos que se pueden decir durante el workout.
@@ -20,6 +21,8 @@ abstract class SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
+    Duration pauseFor = const Duration(seconds: 8),
+    Duration listenFor = const Duration(seconds: 60),
   });
 
   Future<void> detener();
@@ -51,16 +54,21 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
+    Duration pauseFor = const Duration(seconds: 8),
+    Duration listenFor = const Duration(seconds: 60),
   }) async {
     await _speech.listen(
       onResult: (resultado) =>
           onResultado(resultado.recognizedWords, resultado.finalResult),
-      partialResults: false,
+      partialResults: true,
       listenOptions: SpeechListenOptions(
         cancelOnError: true,
-        partialResults: false,
+        partialResults: true,
         listenMode: ListenMode.confirmation,
         localeId: localeId,
+        pauseFor: pauseFor,
+        listenFor: listenFor,
+        contextualPhrases: const ['stop', 'play', 'start', 'pause'],
       ),
     );
   }
@@ -83,6 +91,8 @@ class NoOpSpeechRecognizer implements SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
+    Duration pauseFor = const Duration(seconds: 8),
+    Duration listenFor = const Duration(seconds: 60),
   }) async {}
 
   @override
@@ -93,11 +103,17 @@ class NoOpSpeechRecognizer implements SpeechRecognizer {
 /// como «stop» / «play» en comandos de pausa y reanudación.
 ///
 /// El reconocimiento se reinicia automáticamente después de cada silencio o
-/// error transient: Android cierra la sesión cuando deja de detectar voz.
+/// error transitorio: Android cierra la sesión cuando deja de detectar voz.
+/// Las sesiones se mantienen abiertas varios segundos (y los reinicios se
+/// espacian) para no disparar el pitido del sistema a cada momento.
 class VoiceCommandService {
-  static const Duration _reinicio = Duration(milliseconds: 400);
-  static const Duration _reinicioError = Duration(seconds: 3);
-  static const Duration _dedupe = Duration(milliseconds: 1500);
+  static const MethodChannel _canal = MethodChannel(
+    'com.example.yoga_app/voice_commands',
+  );
+  static const Duration _reinicio = Duration(seconds: 2);
+  static const Duration _reinicioTrasComando = Duration(seconds: 4);
+  static const Duration _reinicioError = Duration(seconds: 6);
+  static const Duration _dedupe = Duration(milliseconds: 3000);
 
   final SpeechRecognizer _recognizer;
   final StreamController<VoiceCommand> _controller =
@@ -118,23 +134,76 @@ class VoiceCommandService {
   bool get activo => _activo;
 
   /// Acepta palabras sueltas y frases cortas («stop workout», «ok play»).
-  /// Se ignoran los resultados parciales para no actuar por un falso inicio.
+  /// Las palabras en español que son ambiguas («para», «sigue»…) solo cuentan
+  /// si se dicen solas, para no pausar cuando la voz lee una descripción.
   static VoiceCommand? comandoDesdeTexto(String texto) {
-    final normalizado = texto.toLowerCase().replaceAll(
-      RegExp(r'[^a-z0-9\s]'),
-      ' ',
-    );
+    const equivalencias = {
+      'á': 'a',
+      'é': 'e',
+      'í': 'i',
+      'ó': 'o',
+      'ú': 'u',
+      'ü': 'u',
+      'ñ': 'n',
+    };
+    final normalizado = texto
+        .toLowerCase()
+        .split('')
+        .map((caracter) => equivalencias[caracter] ?? caracter)
+        .join()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .trim();
+    if (normalizado.isEmpty) return null;
     final palabras = normalizado
         .split(RegExp(r'\s+'))
         .where((palabra) => palabra.isNotEmpty)
         .toList();
-    const pausa = {'stop', 'pause'};
-    const reanudar = {'play', 'start', 'resume'};
-    final quierePausar = palabras.any(pausa.contains);
-    final quiereReanudar = palabras.any(reanudar.contains);
-    if (quierePausar && !quiereReanudar) return VoiceCommand.pause;
-    if (quiereReanudar && !quierePausar) return VoiceCommand.play;
+
+    const pausaClara = {'stop', 'pause', 'estop', 'halt'};
+    const reanudarClaro = {'play', 'start', 'resume'};
+    var ultimaPausa = -1;
+    var ultimoPlay = -1;
+    for (var i = 0; i < palabras.length; i++) {
+      if (pausaClara.contains(palabras[i])) ultimaPausa = i;
+      if (reanudarClaro.contains(palabras[i])) ultimoPlay = i;
+    }
+    if (ultimaPausa >= 0 || ultimoPlay >= 0) {
+      return ultimaPausa > ultimoPlay ? VoiceCommand.pause : VoiceCommand.play;
+    }
+
+    if (palabras.length != 1) return null;
+    const pausaUnica = {'para', 'pausa', 'pare', 'deten', 'alto'};
+    const reanudarUnico = {'reanuda', 'reanua', 'continua', 'sigue'};
+    if (pausaUnica.contains(palabras.first)) return VoiceCommand.pause;
+    if (reanudarUnico.contains(palabras.first)) return VoiceCommand.play;
     return null;
+  }
+
+  /// Los comandos son palabras en inglés: pedir `es-US` hacía que el motor las
+  /// transcribiera mal. Se usa `en-US` cuando el dispositivo lo tiene.
+  String _localeIdParaComandos() {
+    for (final locale in PlatformDispatcher.instance.locales) {
+      if (locale.languageCode.toLowerCase() == 'en') {
+        return locale.toLanguageTag();
+      }
+    }
+    return 'en-US';
+  }
+
+  Future<void> _silenciarPitidosDelSistema() async {
+    if (kIsWeb) return;
+    try {
+      await _canal.invokeMethod<void>('muteSystem');
+    } catch (_) {
+      // Sin canal nativo (Web/tests) no hay pitido que silenciar.
+    }
+  }
+
+  Future<void> _restaurarPitidosDelSistema() async {
+    if (kIsWeb) return;
+    try {
+      await _canal.invokeMethod<void>('unmuteSystem');
+    } catch (_) {}
   }
 
   /// Pide permiso de micrófono (si hace falta) y empieza a escuchar.
@@ -158,6 +227,7 @@ class VoiceCommandService {
       _activo = false;
       return false;
     }
+    await _silenciarPitidosDelSistema();
     await _escuchar();
     return true;
   }
@@ -169,7 +239,7 @@ class VoiceCommandService {
     try {
       await _recognizer.escuchar(
         onResultado: _onResultado,
-        localeId: PlatformDispatcher.instance.locale.toLanguageTag(),
+        localeId: _localeIdParaComandos(),
       );
     } catch (_) {
       _escuchaSolicitada = false;
@@ -178,7 +248,7 @@ class VoiceCommandService {
   }
 
   void _onResultado(String texto, bool esFinal) {
-    if (!_activo || !esFinal) return;
+    if (!_activo) return;
     final comando = comandoDesdeTexto(texto);
     if (comando == null) return;
 
@@ -191,6 +261,7 @@ class VoiceCommandService {
     _ultimoComando = comando;
     _ultimoComandoEn = ahora;
     _controller.add(comando);
+    _programarReinicio();
   }
 
   void _onStatus(String estado) {
@@ -210,10 +281,15 @@ class VoiceCommandService {
     _programarReinicio(permanente ? _reinicioError : _reinicio);
   }
 
-  void _programarReinicio([Duration retardo = _reinicio]) {
+  void _programarReinicio([Duration? retardo]) {
+    final recienHuboComando =
+        _ultimoComandoEn != null &&
+        DateTime.now().difference(_ultimoComandoEn!) < _dedupe;
+    final espera =
+        retardo ?? (recienHuboComando ? _reinicioTrasComando : _reinicio);
     _reinicioTimer?.cancel();
     if (!_activo) return;
-    _reinicioTimer = Timer(retardo, () {
+    _reinicioTimer = Timer(espera, () {
       unawaited(_escuchar());
     });
   }
@@ -228,6 +304,7 @@ class VoiceCommandService {
     } catch (_) {
       // El micrófono puede no estar disponible (Web/tests).
     }
+    await _restaurarPitidosDelSistema();
   }
 
   void dispose() {
