@@ -199,27 +199,35 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     unawaited(_voz.detener());
   }
 
-  void _manejarComandoMedia(MediaCommand comando) {
-    if (!mounted || !_inicioConfirmado || _terminado) return;
+  /// Devuelve `true` cuando la orden cambió realmente el estado del reproductor.
+  /// Así el pitido de confirmación solo suena si hubo pausa o reanudación.
+  bool _manejarComandoMedia(MediaCommand comando) {
+    if (!mounted || !_inicioConfirmado || _terminado) return false;
     switch (comando) {
       case MediaCommand.play:
         if (_pausado) {
           _togglePausa();
-        } else if (!_auto) {
-          _toggleAuto(true);
+          return true;
         }
-        break;
+        if (!_auto) {
+          _toggleAuto(true);
+          return true;
+        }
+        return false;
       case MediaCommand.pause:
-        if (!_pausado) _togglePausa();
-        break;
+        if (!_pausado) {
+          _togglePausa();
+          return true;
+        }
+        return false;
       case MediaCommand.next:
         if (_pausado) _togglePausa();
         _siguiente();
-        break;
+        return true;
       case MediaCommand.previous:
         if (_pausado) _togglePausa();
         _anterior();
-        break;
+        return true;
     }
   }
 
@@ -239,12 +247,11 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   /// «stop» y «play» hacen lo mismo que los botones de la MediaSession, así
   /// se mantiene una única lógica para Assistant, pantalla bloqueada y voz.
   void _manejarComandoVoz(VoiceCommand comando) {
-    switch (comando) {
-      case VoiceCommand.pause:
-        _manejarComandoMedia(MediaCommand.pause);
-      case VoiceCommand.play:
-        _manejarComandoMedia(MediaCommand.play);
-    }
+    final cambio = switch (comando) {
+      VoiceCommand.pause => _manejarComandoMedia(MediaCommand.pause),
+      VoiceCommand.play => _manejarComandoMedia(MediaCommand.play),
+    };
+    if (cambio) unawaited(_beeps.confirmacion());
   }
 
   @override

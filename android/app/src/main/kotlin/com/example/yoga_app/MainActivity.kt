@@ -26,7 +26,17 @@ class MainActivity : FlutterActivity() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingMicPermissionResult: MethodChannel.Result? = null
-    private var sistemaSilenciado = false
+
+    // El pitido de apertura/cierre del reconocedor NO sale siempre por
+    // STREAM_SYSTEM: en Samsung puede ir por notificación o ring. Se silencian
+    // todos menos STREAM_MUSIC (donde suenan los pitidos del workout y la voz).
+    private val streamsDelReconocedor = intArrayOf(
+        AudioManager.STREAM_SYSTEM,
+        AudioManager.STREAM_NOTIFICATION,
+        AudioManager.STREAM_RING,
+        AudioManager.STREAM_DTMF,
+    )
+    private val silenciadosPorNosotros = mutableSetOf<Int>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -83,9 +93,8 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 // El reconocedor de Android reproduce un pitido al abrir y
-                // cerrar cada sesión. Se silencia solo STREAM_SYSTEM mientras
-                // la app está escuchando; los sonidos del workout usan otro
-                // stream y no se afectan.
+                // cerrar cada sesión. Se silencian sus streams mientras la app
+                // está escuchando; STREAM_MUSIC (workout/TTS) no se toca.
                 "muteSystem" -> {
                     silenciarSonidoDelSistema()
                     result.success(null)
@@ -105,18 +114,25 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun silenciarSonidoDelSistema() {
-        if (sistemaSilenciado) return
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
-        sistemaSilenciado = true
+        for (stream in streamsDelReconocedor) {
+            if (silenciadosPorNosotros.contains(stream)) continue
+            if (!audio.isStreamMute(stream)) {
+                audio.adjustStreamVolume(stream, AudioManager.ADJUST_MUTE, 0)
+                silenciadosPorNosotros.add(stream)
+            }
+        }
     }
 
     private fun restaurarSonidoDelSistema() {
-        if (!sistemaSilenciado) return
+        if (silenciadosPorNosotros.isEmpty()) return
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0)
-        sistemaSilenciado = false
+        for (stream in silenciadosPorNosotros) {
+            audio.adjustStreamVolume(stream, AudioManager.ADJUST_UNMUTE, 0)
+        }
+        silenciadosPorNosotros.clear()
     }
 
     override fun onRequestPermissionsResult(

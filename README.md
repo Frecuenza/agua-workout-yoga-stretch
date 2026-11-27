@@ -273,8 +273,11 @@ La escucha se reinicia **en ~250 ms** después de cada silencio o error, sin
 cortar la sesión cuando se reconoce una orden: cualquier hueco hacía que se
 perdiera la palabra dicha justo en ese momento. Ese pitido es del reconocimiento
 del sistema (no de los sonidos del workout): mientras la escucha está activa se
-silencia temporalmente `STREAM_SYSTEM` y se restaura al salir o terminar el
-workout.
+se silencian temporalmente los streams que puede usar (`SYSTEM`,
+`NOTIFICATION`, `RING` y `DTMF`) y se restauran al salir o
+terminar el workout. `STREAM_MUSIC` nunca se toca: es donde suenan los pitidos y
+la voz del entrenamiento. El único pitido al usar comandos es una **confirmación
+corta y deliberada** que suena solo si la orden pausó o reanudó de verdad.
 
 Los comandos **también funcionan con la pantalla bloqueada**. El servicio en
 primer plano del reproductor declara el tipo `microphone` además de
