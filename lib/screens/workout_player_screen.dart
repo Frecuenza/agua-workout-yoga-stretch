@@ -1347,21 +1347,29 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                   ],
                 ),
               ),
-              if (_descansoRestante != null &&
+              // El número grande es solo decorativo: IgnorePointer deja pasar
+              // los toques a Pausar/Reanudar. Si está en pausa se oculta, para
+              // que no quede un número congelado tapando los controles al
+              // volver a la app (por ejemplo tras decir «stop» con la pantalla
+              // bloqueada).
+              if (!_pausado &&
+                  _descansoRestante != null &&
                   _descansoRestante! <= _segundosConteo)
                 Positioned.fill(
-                  child: Container(
-                    color: Colors.black54,
-                    alignment: Alignment.center,
-                    child: Text(
-                      '${_descansoRestante}',
-                      style: TextStyle(
-                        color: _descansoRestante == 0
-                            ? Colors.redAccent
-                            : Colors.white,
-                        fontSize: 140,
-                        fontWeight: FontWeight.bold,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                  child: IgnorePointer(
+                    child: Container(
+                      color: Colors.black54,
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${_descansoRestante}',
+                        style: TextStyle(
+                          color: _descansoRestante == 0
+                              ? Colors.redAccent
+                              : Colors.white,
+                          fontSize: 140,
+                          fontWeight: FontWeight.bold,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ),
@@ -1477,7 +1485,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                           ),
                         ),
                       ),
-                    if ((instruccion == null
+                    if (!_pausado &&
+                        (instruccion == null
                             ? r.duracion > 0
                             : instruccion.porTiempo) &&
                         _restante != null &&

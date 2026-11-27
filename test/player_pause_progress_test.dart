@@ -6,10 +6,25 @@ import 'package:yoga_app/models/progreso_workout.dart';
 import 'package:yoga_app/models/rutina.dart';
 import 'package:yoga_app/models/workout.dart';
 import 'package:yoga_app/screens/workout_player_screen.dart';
+import 'package:yoga_app/services/beep_service.dart';
 import 'package:yoga_app/services/config_service.dart';
 import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/tts_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
+
+class _BeepSilencioso extends BeepService {
+  @override
+  Future<void> aviso() async {}
+
+  @override
+  Future<void> repeticion() async {}
+
+  @override
+  Future<void> fin() async {}
+
+  @override
+  Future<void> confirmacion() async {}
+}
 
 Future<WorkoutService> _armarPlayer(
   WidgetTester tester, {
@@ -43,7 +58,9 @@ Future<WorkoutService> _armarPlayer(
         ChangeNotifierProvider.value(value: config),
         Provider<TtsService>.value(value: TtsService(config: config)),
       ],
-      child: MaterialApp(home: WorkoutPlayerScreen(workout: workout)),
+      child: MaterialApp(
+        home: WorkoutPlayerScreen(workout: workout, beeps: _BeepSilencioso()),
+      ),
     ),
   );
   await tester.pump();
@@ -78,6 +95,28 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('00:02'), findsOneWidget);
+  });
+
+  testWidgets('el contador grande no tapa los botones al pausar', (
+    tester,
+  ) async {
+    await _armarPlayer(tester, rutinas: [_rutina()]);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('00:03'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget); // número grande del aviso
+
+    // Aunque el número ocupe toda la pantalla, el toque llega a «Pausar».
+    await tester.tap(find.text('Pausar'));
+    await tester.pump();
+    expect(find.text('3'), findsNothing);
+    expect(find.text('Reanudar'), findsOneWidget);
+
+    // Y al volver a reanudar, los controles siguen accesibles.
+    await tester.tap(find.text('Reanudar'));
+    await tester.pump();
+    expect(find.text('Pausar'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
   });
 
   testWidgets('salir pide confirmación y guarda el avance', (tester) async {
