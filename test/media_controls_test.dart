@@ -50,24 +50,32 @@ class _MediaFalso extends MediaControlsService {
   }
 }
 
-Future<void> _armarPlayer(WidgetTester tester, _MediaFalso media) async {
+Future<void> _armarPlayer(
+  WidgetTester tester,
+  _MediaFalso media, {
+  List<Rutina>? listaRutinas,
+  int descansoSegundos = 6,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final config = ConfigService();
   await config.ready;
 
+  final rutinasDelWorkout =
+      listaRutinas ??
+      [Rutina(id: 'r', nombre: 'Sentadillas', duracion: 30, repeticiones: 0)];
   final rutinas = RutinaService();
   await rutinas.ready;
-  await rutinas.addRutina(
-    Rutina(id: 'r', nombre: 'Sentadillas', duracion: 30, repeticiones: 0),
-  );
+  for (final rutina in rutinasDelWorkout) {
+    await rutinas.addRutina(rutina);
+  }
   final workouts = WorkoutService();
   await workouts.ready;
 
   final workout = Workout(
     id: 'w',
     nombre: 'Piernas',
-    rutinaIds: const ['r'],
-    descansoSegundos: 6,
+    rutinaIds: rutinasDelWorkout.map((r) => r.id).toList(),
+    descansoSegundos: descansoSegundos,
   );
 
   await tester.pumpWidget(
@@ -111,6 +119,42 @@ void main() {
     await tester.pump();
     expect(find.text('Pausar'), findsOneWidget);
     expect(media.actualizaciones, greaterThanOrEqualTo(2));
+  });
+
+  testWidgets('siguiente desde la pantalla bloqueada salta el descanso', (
+    tester,
+  ) async {
+    final media = _MediaFalso();
+    await _armarPlayer(
+      tester,
+      media,
+      listaRutinas: [
+        Rutina(id: 'r1', nombre: 'Sentadillas', duracion: 30, repeticiones: 0),
+        Rutina(id: 'r2', nombre: 'Flexiones', duracion: 30, repeticiones: 0),
+      ],
+      descansoSegundos: 10,
+    );
+
+    // Empieza con la preparación, que también es un descanso.
+    expect(find.text('Empezar'), findsOneWidget);
+    media.emitir(MediaCommand.next);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Empezar'), findsNothing);
+    expect(find.text('Sentadillas'), findsOneWidget);
+
+    // Pasar de la primera rutina abre el descanso entre rutinas.
+    media.emitir(MediaCommand.next);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Saltar descanso'), findsOneWidget);
+
+    // Otro "siguiente" debe salir del descanso, no reiniciarlo.
+    media.emitir(MediaCommand.next);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Saltar descanso'), findsNothing);
+    expect(find.text('Flexiones'), findsOneWidget);
   });
 
   testWidgets('salir detiene los controles externos', (tester) async {

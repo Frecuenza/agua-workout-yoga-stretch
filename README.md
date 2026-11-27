@@ -244,7 +244,9 @@ Mientras el workout está activo, `WorkoutPlayerService` muestra una notificaci�
 de primer plano con **Anterior / Pausar-Reanudar / Siguiente** y registra una
 `MediaSession`, por lo que los botones también aparecen en el widget de medios
 de la pantalla bloqueada. Los botones ejecutan las mismas acciones que los de la
-UI (`_anterior`, `_togglePausa` y `_siguiente`). La notificación se actualiza con
+UI (`_anterior`, `_togglePausa` y `_siguiente`). Si estás en preparación o en un
+descanso, **Siguiente salta ese descanso** y entra en la rutina, en vez de
+reiniciar la cuenta del descanso. La notificación se actualiza con
 el nombre del workout y el paso actual, y se retira al salir o terminar.
 
 Como la MediaSession expone `play` / `pause` / `stop`, también podés usar

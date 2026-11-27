@@ -905,6 +905,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _esperandoVoz = false;
     _timer?.cancel();
     _restante = null;
+    // Durante la preparación o un descanso, "Siguiente" debe saltar ese
+    // descanso y entrar en la rutina, no reiniciar el descanso.
+    if (_enDescanso) {
+      _avanzar();
+      return;
+    }
     if (_usaInstrucciones &&
         _instruccionIndice < _rutinaActual!.instrucciones.length - 1) {
       _siguienteInstruccion();
