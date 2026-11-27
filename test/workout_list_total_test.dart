@@ -99,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 60 s + 2 x 3 s + 2 descansos globales de 30 s = 126 s → 2 min.
-    expect(find.textContaining('2 rut 2 min'), findsOneWidget);
+    expect(find.textContaining('2 rut · 2 min'), findsOneWidget);
     expect(find.textContaining('Total aprox.'), findsNothing);
 
     await workouts.updateWorkout(
@@ -108,6 +108,6 @@ void main() {
     await tester.pumpAndSettle();
 
     // 60 s + 6 s + 2 x 5 s = 76 s → 1 min.
-    expect(find.textContaining('2 rut 1 min'), findsOneWidget);
+    expect(find.textContaining('2 rut · 1 min'), findsOneWidget);
   });
 }
