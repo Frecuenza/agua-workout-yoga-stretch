@@ -95,13 +95,87 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(tts.instrucciones, ['Inhala']);
+    expect(tts.instrucciones, ['Inicio. Inhala']);
     expect(tts.instrucciones.join(' '), isNot(contains('segundos')));
 
     // El siguiente paso es por repeticiones: sí se lee la cantidad.
     await tester.tap(find.text('Siguiente'));
     await tester.pumpAndSettle();
 
-    expect(tts.instrucciones, ['Inhala', 'Salta, 5 repeticiones']);
+    // El «Inicio» es solo del primer paso de la rutina.
+    expect(tts.instrucciones, ['Inicio. Inhala', 'Salta, 5 repeticiones']);
+  });
+
+  testWidgets('«Inicio» se dice una vez por rutina, no en cada paso', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final config = ConfigService();
+    await config.ready;
+    await config.setLeerInstrucciones(true);
+
+    final rutinas = RutinaService();
+    await rutinas.ready;
+    await rutinas.addRutina(
+      Rutina(
+        id: 'r1',
+        nombre: 'Respiración',
+        duracion: 15,
+        repeticiones: 0,
+        instrucciones: const [
+          Instruccion(texto: 'Inhala', duracionSegundos: 10),
+          Instruccion(texto: 'Exhala', duracionSegundos: 10),
+        ],
+      ),
+    );
+    await rutinas.addRutina(
+      Rutina(
+        id: 'r2',
+        nombre: 'Estiramiento',
+        duracion: 15,
+        repeticiones: 0,
+        instrucciones: const [
+          Instruccion(texto: 'Estira', duracionSegundos: 10),
+          Instruccion(texto: 'Respira', duracionSegundos: 10),
+        ],
+      ),
+    );
+    final workouts = WorkoutService();
+    await workouts.ready;
+
+    final tts = _TtsSpy(config: config);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: rutinas),
+          ChangeNotifierProvider.value(value: workouts),
+          ChangeNotifierProvider.value(value: config),
+          Provider<TtsService>.value(value: tts),
+        ],
+        child: MaterialApp(
+          home: WorkoutPlayerScreen(
+            workout: Workout(
+              id: 'w',
+              nombre: 'Rutina',
+              rutinaIds: const ['r1', 'r2'],
+              descansoSegundos: 0,
+            ),
+            beeps: _BeepSpy(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tts.instrucciones, ['Inicio. Inhala']);
+
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(tts.instrucciones, ['Inicio. Inhala', 'Exhala']);
+
+    // Pasar a la otra rutina vuelve a anunciar «Inicio».
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(tts.instrucciones, ['Inicio. Inhala', 'Exhala', 'Inicio. Estira']);
   });
 }

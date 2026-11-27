@@ -73,6 +73,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   int _repeticionesHechas = 0;
   int _instruccionToken = 0;
   bool _esperandoVoz = false;
+
+  /// «Inicio» se dice una sola vez por rutina con instrucciones (al pasar a la
+  /// primera), no en cada paso.
+  bool _inicioRutinaDicho = false;
   bool _auto = true;
   bool _terminado = false;
 
@@ -438,6 +442,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _pausado = false;
       _terminado = false;
       _esperandoVoz = false;
+      _inicioRutinaDicho = false;
       _inicioConfirmado = false;
     });
     unawaited(_wakeLock.adquirir());
@@ -538,6 +543,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _auto = p.auto;
       _terminado = false;
       _esperandoVoz = false;
+      // Si se continúa en el primer paso, se dice «Inicio»; si ya venía a mitad
+      // de la rutina, no se repite.
+      _inicioRutinaDicho = p.instruccionIndice > 0;
     });
     unawaited(_wakeLock.adquirir());
     _iniciarMedia();
@@ -865,11 +873,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _esperandoVoz = true;
       _restante = null;
     });
-    unawaited(
-      _tts
-          .hablarInstruccion(_textoInstruccion(instruccion))
-          .then((_) => iniciarConteo()),
-    );
+    // Solo el primer paso de cada rutina anuncia «Inicio». Se marca antes de
+    // hablar para que un avance rápido del usuario no lo repita.
+    final decirInicio = _instruccionIndice == 0 && !_inicioRutinaDicho;
+    if (decirInicio) _inicioRutinaDicho = true;
+    final texto = decirInicio
+        ? 'Inicio. ${_textoInstruccion(instruccion)}'
+        : _textoInstruccion(instruccion);
+    unawaited(_tts.hablarInstruccion(texto).then((_) => iniciarConteo()));
   }
 
   void _siguienteInstruccion() {
@@ -976,6 +987,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         _indice++;
         _instruccionIndice = 0;
         _repeticionesHechas = 0;
+        _inicioRutinaDicho = false;
       }
     });
     _actualizarMedia();
@@ -994,6 +1006,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         _descansoRestante = null;
         _instruccionIndice = 0;
         _repeticionesHechas = 0;
+        _inicioRutinaDicho = false;
       });
       _actualizarMedia();
       _configurarTimer();
@@ -1010,6 +1023,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       _indice--;
       _instruccionIndice = 0;
       _repeticionesHechas = 0;
+      _inicioRutinaDicho = false;
       _configurarTimer();
       _actualizarMedia();
       setState(() {});
