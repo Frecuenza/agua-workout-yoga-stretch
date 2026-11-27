@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'services/estadisticas_service.dart';
 import 'services/rutina_service.dart';
 import 'services/workout_service.dart';
 import 'services/theme_service.dart';
@@ -29,6 +30,8 @@ void main() async {
   await rutinas.ready;
   final workouts = WorkoutService();
   await workouts.ready;
+  final estadisticas = EstadisticasService();
+  await estadisticas.ready;
 
   // Descarga de fondo las fotos ya conocidas y las que se agreguen después
   // (por ejemplo al importar CSV), para poder verlas también sin conexión.
@@ -47,6 +50,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider.value(value: rutinas),
         ChangeNotifierProvider.value(value: workouts),
+        ChangeNotifierProvider.value(value: estadisticas),
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider.value(value: config),
         Provider<TtsService>.value(value: tts),

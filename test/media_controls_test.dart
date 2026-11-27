@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yoga_app/models/instruccion.dart';
 import 'package:yoga_app/models/rutina.dart';
+import 'package:yoga_app/services/estadisticas_service.dart';
 import 'package:yoga_app/models/workout.dart';
 import 'package:yoga_app/screens/workout_player_screen.dart';
 import 'package:yoga_app/services/config_service.dart';
@@ -56,6 +57,7 @@ Future<void> _armarPlayer(
   _MediaFalso media, {
   List<Rutina>? listaRutinas,
   int descansoSegundos = 6,
+  EstadisticasService? estadisticas,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final config = ConfigService();
@@ -71,6 +73,8 @@ Future<void> _armarPlayer(
   }
   final workouts = WorkoutService();
   await workouts.ready;
+  final stats = estadisticas ?? EstadisticasService();
+  await stats.ready;
 
   final workout = Workout(
     id: 'w',
@@ -84,6 +88,7 @@ Future<void> _armarPlayer(
       providers: [
         ChangeNotifierProvider.value(value: rutinas),
         ChangeNotifierProvider.value(value: workouts),
+        ChangeNotifierProvider.value(value: stats),
         ChangeNotifierProvider.value(value: config),
         Provider<TtsService>.value(value: TtsService(config: config)),
       ],
@@ -226,6 +231,29 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Saltar descanso'), findsOneWidget);
+  });
+
+  testWidgets('completar un workout guarda una sola estadística', (
+    tester,
+  ) async {
+    final media = _MediaFalso();
+    final stats = EstadisticasService();
+    await stats.ready;
+    await _armarPlayer(tester, media, descansoSegundos: 0, estadisticas: stats);
+
+    media.emitir(MediaCommand.next);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('¡Workout completado!'), findsOneWidget);
+    expect(stats.registros, hasLength(1));
+    expect(stats.registros.first.nombre, 'Piernas');
+    expect(stats.registros.first.duracionSegundos, 30);
+
+    media.emitir(MediaCommand.next);
+    await tester.pump();
+    await tester.pump();
+    expect(stats.registros, hasLength(1));
   });
 
   testWidgets('salir detiene los controles externos', (tester) async {

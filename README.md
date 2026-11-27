@@ -20,6 +20,7 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
 - **Búsqueda y filtros** en la lista de rutinas:
   - Buscador en vivo (sin presionar Enter) por nombre de rutina o de workout.
   - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
+- **Stats**: nuevo destino del menú, después de **Rutinas** (`Workouts · Rutinas · Stats · Config.`). Cada workout completado se guarda localmente y se muestran **workouts**, **minutos**, **racha**, **últimos 7 días**, un mini gráfico de constancia y el historial de workouts realizados.
 - **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** y pantalla final de "Workout completado".
   - Una rutina sin instrucciones se ejecuta según su único valor: si es de **duración**, hace cuenta regresiva; si es de **repeticiones**, avanza una repetición por intervalo.
   - Con **instrucciones**, se muestra solo el **título y el paso actual** (sin descripción). Los pasos avanzan uno por uno. Las instrucciones **no** aparecen en preparación ni en descansos.

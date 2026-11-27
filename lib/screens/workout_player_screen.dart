@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 
 import '../models/instruccion.dart';
 import '../models/progreso_workout.dart';
+import '../models/registro_workout.dart';
 import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../services/beep_service.dart';
+import '../services/estadisticas_service.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../services/config_service.dart';
@@ -16,6 +18,7 @@ import '../services/tts_service.dart';
 import '../services/wake_lock_service.dart';
 import '../services/media_controls_service.dart';
 import '../services/voice_command_service.dart';
+import '../utils/duracion_workout.dart';
 import '../widgets/imagen_remota.dart';
 
 /// Tirador superior del panel del reproductor. Se expone para poder ubicarlo
@@ -901,6 +904,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   }
 
   void _siguiente() {
+    if (_terminado || !mounted) return;
     _instruccionToken++;
     _esperandoVoz = false;
     _timer?.cancel();
@@ -927,6 +931,22 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       unawaited(_wakeLock.liberar());
       _detenerMedia();
       _workoutService.limpiarProgreso(widget.workout.id);
+      unawaited(
+        context.read<EstadisticasService>().registrar(
+          RegistroWorkout(
+            workoutId: widget.workout.id,
+            nombre: widget.workout.nombre,
+            fecha: DateTime.now(),
+            duracionSegundos: segundosTotalesWorkout(
+              widget.workout,
+              rutinas: _rutinas,
+              descansoSegundos: _descansoSegundos,
+              intervaloRepeticiones: _intervaloRepeticiones,
+            ),
+            rutinas: _rutinas.length,
+          ),
+        ),
+      );
       setState(() => _terminado = true);
     }
   }
