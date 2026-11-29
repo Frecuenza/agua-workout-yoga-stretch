@@ -5,28 +5,53 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 
 /// Pitidos generados en código (sin archivos de audio).
-/// Se usan tres sonidos claramente distintos: aviso, repetición y fin.
+/// Se usan cuatro sonidos claramente distintos: aviso, repetición, fin suave
+/// y cuenco de finalización del workout.
 class BeepService {
+  static const int _cuencoMilis = 1800;
+
   final Map<String, Uint8List> _cache = {};
   final Set<AudioPlayer> _players = {};
+  final Set<Timer> _timers = {};
 
+  /// Aviso de la cuenta regresiva. Se repite en cada segundo de aviso.
   Future<void> aviso() => _reproducir('aviso', const [(880, 120)]);
 
+  /// Sonido del contador de repeticiones. También marca el segundo **1** de la
+  /// cuenta regresiva, para que se distinga del aviso previo.
   Future<void> repeticion() => _reproducir('repeticion', const [(660, 70)]);
 
-  /// Sonido del último segundo / 0: dos tonos ascendentes, distinto de los otros.
-  Future<void> fin() => _reproducir('fin', const [(1200, 140), (1700, 260)]);
+  /// Fin de un paso o de una repetición: un tono breve y bajo, mucho más sutil
+  /// que el aviso.
+  Future<void> fin() => _reproducir('fin', const [(520, 110)], amplitude: 0.12);
+
+  /// Cuenco tibetano al terminar **todo** el workout: armónicos con decaimiento
+  /// largo, distinto de cualquier pitido del cronómetro.
+  Future<void> workoutCompletado() async {
+    final bytes = _cache.putIfAbsent('cuenco', _wavCuenco);
+    await _reproducirBytes(bytes, _cuencoMilis);
+  }
 
   /// Confirmación corta de que se aceptó «stop»/«play» por voz. Es el único
   /// pitido que debe oírse al usar comandos: el del reconocedor se silencia.
   Future<void> confirmacion() =>
       _reproducir('confirmacion', const [(900, 70), (1350, 90)]);
 
-  Future<void> _reproducir(String clave, List<(int, int)> tonos) async {
-    try {
-      final bytes = _cache.putIfAbsent(clave, () => _wav(tonos));
-      final duracion = tonos.fold<int>(0, (suma, tono) => suma + tono.$2);
+  Future<void> _reproducir(
+    String clave,
+    List<(int, int)> tonos, {
+    double amplitude = 0.3,
+  }) async {
+    final bytes = _cache.putIfAbsent(
+      clave,
+      () => _wav(tonos, amplitude: amplitude),
+    );
+    final duracion = tonos.fold<int>(0, (suma, tono) => suma + tono.$2);
+    await _reproducirBytes(bytes, duracion);
+  }
 
+  Future<void> _reproducirBytes(Uint8List bytes, int duracionMilis) async {
+    try {
       // Un reproductor nuevo por pitido. Reutilizar el mismo AudioPlayer con
       // BytesSource hace que Android pierda las reproducciones posteriores
       // (solo sonaba el primero), incluso con intervalos de varios segundos.
@@ -38,7 +63,12 @@ class BeepService {
       player.onPlayerComplete.first
           .then((_) => _liberar(player))
           .catchError((dynamic _) => _liberar(player));
-      Timer(Duration(milliseconds: duracion + 850), () => _liberar(player));
+      _timers.add(
+        Timer(
+          Duration(milliseconds: duracionMilis + 850),
+          () => _liberar(player),
+        ),
+      );
 
       await player.play(BytesSource(bytes, mimeType: 'audio/wav'));
     } catch (_) {
@@ -53,12 +83,16 @@ class BeepService {
   }
 
   Future<void> dispose() async {
+    for (final temporizador in _timers) {
+      temporizador.cancel();
+    }
+    _timers.clear();
     for (final player in List<AudioPlayer>.from(_players)) {
       _liberar(player);
     }
   }
 
-  Uint8List _wav(List<(int, int)> tonos) {
+  Uint8List _wav(List<(int, int)> tonos, {double amplitude = 0.3}) {
     const sampleRate = 44100;
     // Silencio al principio: al sonar tras unos segundos de silencio, Android
     // reabre el flujo de audio del hardware en frío (~150 ms) y con un pitido
@@ -101,9 +135,57 @@ class BeepService {
         // Fundido breve para evitar clics al empezar y terminar.
         final entrada = min(1.0, i / (sampleRate * 0.004));
         final salida = min(1.0, (cantidad - i) / (sampleRate * 0.008));
-        final valor = sin(2 * pi * frecuencia * t) * entrada * salida * 0.3;
+        final valor =
+            sin(2 * pi * frecuencia * t) * entrada * salida * amplitude;
         view.setInt16(44 + indice * 2, (valor * 32767).round(), Endian.little);
       }
+    }
+    return bytes;
+  }
+
+  Uint8List _wavCuenco() {
+    const sampleRate = 44100;
+    const silencioMs = 250;
+    final samples = (sampleRate * (silencioMs + _cuencoMilis) / 1000).round();
+    final datos = samples * 2;
+    final bytes = Uint8List(44 + datos);
+    final view = ByteData.sublistView(bytes);
+
+    void cadena(int offset, String valor) {
+      for (var i = 0; i < valor.length; i++) {
+        bytes[offset + i] = valor.codeUnitAt(i);
+      }
+    }
+
+    cadena(0, 'RIFF');
+    view.setUint32(4, 36 + datos, Endian.little);
+    cadena(8, 'WAVE');
+    cadena(12, 'fmt ');
+    view.setUint32(16, 16, Endian.little);
+    view.setUint16(20, 1, Endian.little);
+    view.setUint16(22, 1, Endian.little);
+    view.setUint32(24, sampleRate, Endian.little);
+    view.setUint32(28, sampleRate * 2, Endian.little);
+    view.setUint16(32, 2, Endian.little);
+    view.setUint16(34, 16, Endian.little);
+    cadena(36, 'data');
+    view.setUint32(40, datos, Endian.little);
+
+    const frecuencias = [196.0, 294.0, 392.0, 588.0];
+    const amplitudes = [0.20, 0.11, 0.06, 0.025];
+    final inicio = (sampleRate * silencioMs / 1000).round();
+    for (var i = 0; i < _cuencoMilis * sampleRate ~/ 1000; i++) {
+      final indice = inicio + i;
+      if (indice >= samples) break;
+      final t = i / sampleRate;
+      final ataque = min(1.0, t / 0.012);
+      final decaimiento = exp(-t * 2.1);
+      var muestra = 0.0;
+      for (var h = 0; h < frecuencias.length; h++) {
+        muestra += amplitudes[h] * sin(2 * pi * frecuencias[h] * t);
+      }
+      final valor = muestra * ataque * decaimiento;
+      view.setInt16(44 + indice * 2, (valor * 32767).round(), Endian.little);
     }
     return bytes;
   }

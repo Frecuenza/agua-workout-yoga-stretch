@@ -7,6 +7,7 @@ import 'package:yoga_app/models/workout.dart';
 import 'package:yoga_app/screens/workout_player_screen.dart';
 import 'package:yoga_app/services/beep_service.dart';
 import 'package:yoga_app/services/config_service.dart';
+import 'package:yoga_app/services/estadisticas_service.dart';
 import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/tts_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
@@ -22,6 +23,9 @@ class _BeepSpy extends BeepService {
 
   @override
   Future<void> fin() async => llamadas.add('fin');
+
+  @override
+  Future<void> workoutCompletado() async => llamadas.add('cuenco');
 
   @override
   Future<void> dispose() async {}
@@ -45,6 +49,8 @@ Future<void> _armarPlayer(
   await rutinas.addRutina(rutina);
   final workouts = WorkoutService();
   await workouts.ready;
+  final stats = EstadisticasService();
+  await stats.ready;
 
   final workout = Workout(
     id: 'w',
@@ -59,6 +65,7 @@ Future<void> _armarPlayer(
         ChangeNotifierProvider.value(value: rutinas),
         ChangeNotifierProvider.value(value: workouts),
         ChangeNotifierProvider.value(value: config),
+        ChangeNotifierProvider.value(value: stats),
         Provider<TtsService>.value(value: TtsService(config: config)),
       ],
       child: MaterialApp(
@@ -139,19 +146,37 @@ void main() {
     expect(beeps.llamadas, ['repeticion', 'fin']);
   });
 
-  testWidgets('el aviso sigue sonando en rutinas de duracion', (tester) async {
-    final beeps = _BeepSpy();
-    await _armarPlayer(
-      tester,
-      rutina: Rutina(id: 'r', nombre: 'Plancha', duracion: 10, repeticiones: 0),
-      beeps: beeps,
-      conteo: 3,
-    );
+  testWidgets(
+    'el aviso se repite en 3, 2 y 1, con el tono de repeticiones en 1',
+    (tester) async {
+      final beeps = _BeepSpy();
+      await _armarPlayer(
+        tester,
+        rutina: Rutina(
+          id: 'r',
+          nombre: 'Plancha',
+          duracion: 10,
+          repeticiones: 0,
+        ),
+        beeps: beeps,
+        conteo: 3,
+      );
 
-    await tester.pump(const Duration(seconds: 7));
-    expect(beeps.llamadas, ['aviso']);
+      await tester.pump(const Duration(seconds: 7));
+      expect(beeps.llamadas, ['aviso']);
 
-    await tester.pump(const Duration(seconds: 3));
-    expect(beeps.llamadas, ['aviso', 'fin']);
-  });
+      await tester.pump(const Duration(seconds: 1));
+      expect(beeps.llamadas, ['aviso', 'aviso']);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(beeps.llamadas, ['aviso', 'aviso', 'repeticion']);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(beeps.llamadas, ['aviso', 'aviso', 'repeticion', 'fin']);
+
+      // El cuenco suena al terminar el workout, no al terminar la rutina.
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(beeps.llamadas, ['aviso', 'aviso', 'repeticion', 'fin', 'cuenco']);
+    },
+  );
 }

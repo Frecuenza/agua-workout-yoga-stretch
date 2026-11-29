@@ -744,6 +744,16 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     }
   }
 
+  /// Sonido de cada segundo del aviso: el tono de aviso se repite hasta el 2;
+  /// en el 1 se usa el sonido del contador de repeticiones para distinguirlo.
+  void _avisoConteo(int segundos) {
+    if (segundos <= 1) {
+      _beeps.repeticion();
+    } else {
+      _beeps.aviso();
+    }
+  }
+
   /// Cuenta regresiva compartida por instrucciones de tiempo y rutinas con
   /// duración. El aviso y el conteo grande usan [_segundosConteo].
   void _configurarTiempo(
@@ -762,7 +772,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         ? segundos
         : (restante > segundos ? segundos : restante);
     setState(() => _restante = inicio);
-    if (avisarAlIniciar && inicio <= _segundosConteo) _beeps.aviso();
+    if (avisarAlIniciar && inicio <= _segundosConteo) _avisoConteo(inicio);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _restante == null) return;
       if (_restante! <= 1) {
@@ -775,7 +785,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       } else {
         final nuevo = _restante! - 1;
         setState(() => _restante = nuevo);
-        if (nuevo == _segundosConteo) _beeps.aviso();
+        if (nuevo <= _segundosConteo) _avisoConteo(nuevo);
       }
     });
   }
@@ -947,6 +957,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
           ),
         ),
       );
+      // Un único sonido de cierre para todo el workout, distinto del tono
+      // suave que marca el final de cada rutina o repetición.
+      _beeps.workoutCompletado();
       setState(() => _terminado = true);
     }
   }
@@ -969,7 +982,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _descansoTimer?.cancel();
     if (_pausado || _descansoRestante == null) return;
     if (avisarAlIniciar && _descansoRestante! <= _segundosConteo) {
-      _beeps.aviso();
+      _avisoConteo(_descansoRestante!);
     }
     _descansoTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _descansoRestante == null) return;
@@ -983,7 +996,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       } else {
         final nuevo = _descansoRestante! - 1;
         setState(() => _descansoRestante = nuevo);
-        if (nuevo == _segundosConteo) _beeps.aviso();
+        if (nuevo <= _segundosConteo) _avisoConteo(nuevo);
       }
     });
   }
