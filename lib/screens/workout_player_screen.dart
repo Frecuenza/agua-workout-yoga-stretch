@@ -71,6 +71,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   late final int _intervaloRepeticiones;
   late final int _segundosConteo;
   late final bool _leerInstrucciones;
+  late final bool _decirRepeticiones;
+  late final bool _decirSegundos;
   int _indice = 0;
   int _instruccionIndice = 0;
   int _repeticionesHechas = 0;
@@ -287,6 +289,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _intervaloRepeticiones = config.intervaloRepeticiones;
     _segundosConteo = config.segundosConteo;
     _leerInstrucciones = config.leerInstrucciones;
+    _decirRepeticiones = config.decirRepeticiones;
+    _decirSegundos = config.decirSegundos;
     _comandosVoz = config.comandosVoz;
 
     final guardado = _workoutService.getProgreso(widget.workout.id);
@@ -839,13 +843,19 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     });
   }
 
-  /// Texto leído para el paso actual. Los pasos por tiempo solo leen el texto
-  /// (la duración la muestra el cronómetro); los de repeticiones además leen
-  /// la cantidad.
+  /// Texto leído para el paso actual. La cantidad de segundos o de
+  /// repeticiones se agrega solo si el usuario la activó en Config.; por
+  /// defecto se lee únicamente el texto del paso.
   String _textoInstruccion(Instruccion instruccion) {
-    if (instruccion.porTiempo) return instruccion.texto;
+    final texto = instruccion.texto;
+    if (instruccion.porTiempo) {
+      if (!_decirSegundos) return texto;
+      final segundos = instruccion.duracionSegundos;
+      return '$texto, $segundos ${segundos == 1 ? 'segundo' : 'segundos'}';
+    }
+    if (!_decirRepeticiones) return texto;
     final repeticiones = instruccion.repeticiones;
-    return '${instruccion.texto}, $repeticiones '
+    return '$texto, $repeticiones '
         '${repeticiones == 1 ? 'repetición' : 'repeticiones'}';
   }
 

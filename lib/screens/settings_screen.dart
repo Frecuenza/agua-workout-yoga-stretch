@@ -169,6 +169,57 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  void _editarDetalleInstrucciones(BuildContext context, ConfigService config) {
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        var repeticiones = config.decirRepeticiones;
+        var segundos = config.decirSegundos;
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Detalle de las instrucciones'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Cuando «Leer instrucciones» está activo:'),
+                  SwitchListTile(
+                    title: const Text('Decir repeticiones'),
+                    subtitle: const Text('Ej.: «Inhala, 5 repeticiones»'),
+                    value: repeticiones,
+                    onChanged: (value) {
+                      setState(() => repeticiones = value);
+                      config.setDecirRepeticiones(value);
+                    },
+                  ),
+                  SwitchListTile(
+                    title: const Text('Decir segundos'),
+                    subtitle: const Text('Ej.: «Inhala, 30 segundos»'),
+                    value: segundos,
+                    onChanged: (value) {
+                      setState(() => segundos = value);
+                      config.setDecirSegundos(value);
+                    },
+                  ),
+                  const Text(
+                    'Si ambos están apagados, solo se lee el texto del paso.',
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Listo'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _editarVelocidadVoz(BuildContext context, ConfigService config) {
     var valor = config.velocidadVoz;
     showDialog<void>(
@@ -303,11 +354,27 @@ class SettingsScreen extends StatelessWidget {
               return SwitchListTile(
                 secondary: const Icon(Icons.volume_up),
                 title: const Text('Leer instrucciones'),
-                subtitle: const Text(
-                  'Lee cada paso y su duración o repeticiones al iniciarlo',
-                ),
+                subtitle: const Text('Lee el texto de cada paso al iniciarlo'),
                 value: config.leerInstrucciones,
                 onChanged: (value) => config.setLeerInstrucciones(value),
+              );
+            },
+          ),
+          Consumer<ConfigService>(
+            builder: (context, config, _) {
+              final detalles = <String>[];
+              if (config.decirRepeticiones) detalles.add('repeticiones');
+              if (config.decirSegundos) detalles.add('segundos');
+              return ListTile(
+                leading: const Icon(Icons.text_fields),
+                title: const Text('Detalle de las instrucciones'),
+                subtitle: Text(
+                  detalles.isEmpty
+                      ? 'Solo el texto de cada paso'
+                      : 'Decir ${detalles.join(' y ')}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _editarDetalleInstrucciones(context, config),
               );
             },
           ),
