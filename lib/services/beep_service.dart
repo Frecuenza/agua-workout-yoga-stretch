@@ -14,16 +14,17 @@ class BeepService {
   final Set<AudioPlayer> _players = {};
   final Set<Timer> _timers = {};
 
-  /// Aviso de la cuenta regresiva. Se repite en cada segundo de aviso.
-  Future<void> aviso() => _reproducir('aviso', const [(880, 120)]);
+  /// Aviso sutil de la cuenta regresiva. Se repite en cada segundo de aviso
+  /// (3, 2 y 1 con el valor por defecto).
+  Future<void> aviso() =>
+      _reproducir('aviso', const [(520, 110)], amplitude: 0.12);
 
-  /// Sonido del contador de repeticiones. También marca el segundo **1** de la
-  /// cuenta regresiva, para que se distinga del aviso previo.
+  /// Sonido del contador de repeticiones: suena al terminar cada intervalo.
   Future<void> repeticion() => _reproducir('repeticion', const [(660, 70)]);
 
-  /// Fin de un paso o de una repetición: un tono breve y bajo, mucho más sutil
-  /// que el aviso.
-  Future<void> fin() => _reproducir('fin', const [(520, 110)], amplitude: 0.12);
+  /// Fin de un paso, de una repetición o del cronómetro en 0: el tono claro
+  /// que antes marcaba los segundos 3 y 2 de la cuenta regresiva.
+  Future<void> fin() => _reproducir('fin', const [(880, 120)]);
 
   /// Cuenco tibetano al terminar **todo** el workout: armónicos con decaimiento
   /// largo, distinto de cualquier pitido del cronómetro.

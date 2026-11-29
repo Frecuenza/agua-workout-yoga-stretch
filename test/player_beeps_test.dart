@@ -146,37 +146,31 @@ void main() {
     expect(beeps.llamadas, ['repeticion', 'fin']);
   });
 
-  testWidgets(
-    'el aviso se repite en 3, 2 y 1, con el tono de repeticiones en 1',
-    (tester) async {
-      final beeps = _BeepSpy();
-      await _armarPlayer(
-        tester,
-        rutina: Rutina(
-          id: 'r',
-          nombre: 'Plancha',
-          duracion: 10,
-          repeticiones: 0,
-        ),
-        beeps: beeps,
-        conteo: 3,
-      );
+  testWidgets('el tono sutil suena en 3, 2 y 1, y el aviso claro suena en 0', (
+    tester,
+  ) async {
+    final beeps = _BeepSpy();
+    await _armarPlayer(
+      tester,
+      rutina: Rutina(id: 'r', nombre: 'Plancha', duracion: 10, repeticiones: 0),
+      beeps: beeps,
+      conteo: 3,
+    );
 
-      await tester.pump(const Duration(seconds: 7));
-      expect(beeps.llamadas, ['aviso']);
+    await tester.pump(const Duration(seconds: 7));
+    expect(beeps.llamadas, ['aviso']);
 
-      await tester.pump(const Duration(seconds: 1));
-      expect(beeps.llamadas, ['aviso', 'aviso']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(beeps.llamadas, ['aviso', 'aviso']);
 
-      await tester.pump(const Duration(seconds: 1));
-      expect(beeps.llamadas, ['aviso', 'aviso', 'repeticion']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(beeps.llamadas, ['aviso', 'aviso', 'aviso']);
 
-      await tester.pump(const Duration(seconds: 1));
-      expect(beeps.llamadas, ['aviso', 'aviso', 'repeticion', 'fin']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(beeps.llamadas, ['aviso', 'aviso', 'aviso', 'fin']);
 
-      // El cuenco suena al terminar el workout, no al terminar la rutina.
-      await tester.pump(const Duration(milliseconds: 700));
-      expect(beeps.llamadas, ['aviso', 'aviso', 'repeticion', 'fin', 'cuenco']);
-    },
-  );
+    // El cuenco suena al terminar el workout, no al terminar la rutina.
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(beeps.llamadas, ['aviso', 'aviso', 'aviso', 'fin', 'cuenco']);
+  });
 }

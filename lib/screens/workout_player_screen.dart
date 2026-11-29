@@ -744,14 +744,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     }
   }
 
-  /// Sonido de cada segundo del aviso: el tono de aviso se repite hasta el 2;
-  /// en el 1 se usa el sonido del contador de repeticiones para distinguirlo.
+  /// Sonido sutil de cada segundo del aviso (3, 2 y 1). El tono claro queda
+  /// reservado para el 0, que marca el final del paso o del descanso.
   void _avisoConteo(int segundos) {
-    if (segundos <= 1) {
-      _beeps.repeticion();
-    } else {
-      _beeps.aviso();
-    }
+    if (segundos >= 1) _beeps.aviso();
   }
 
   /// Cuenta regresiva compartida por instrucciones de tiempo y rutinas con
