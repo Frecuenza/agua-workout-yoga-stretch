@@ -8,7 +8,7 @@ import 'package:audioplayers/audioplayers.dart';
 /// Se usan cuatro sonidos claramente distintos: aviso, repetición, fin suave
 /// y cuenco de finalización del workout.
 class BeepService {
-  static const int _cuencoMilis = 1800;
+  static const int _cuencoMilis = 3800;
 
   final Map<String, Uint8List> _cache = {};
   final Set<AudioPlayer> _players = {};
@@ -26,8 +26,8 @@ class BeepService {
   /// que antes marcaba los segundos 3 y 2 de la cuenta regresiva.
   Future<void> fin() => _reproducir('fin', const [(880, 120)]);
 
-  /// Cuenco tibetano al terminar **todo** el workout: armónicos con decaimiento
-  /// largo, distinto de cualquier pitido del cronómetro.
+  /// Cuenco tibetano al terminar **todo** el workout: más fuerte y prolongado
+  /// que los pitidos, con dos golpes y decaimiento largo para marcar la meta.
   Future<void> workoutCompletado() async {
     final bytes = _cache.putIfAbsent('cuenco', _wavCuenco);
     await _reproducirBytes(bytes, _cuencoMilis);
@@ -173,19 +173,31 @@ class BeepService {
     view.setUint32(40, datos, Endian.little);
 
     const frecuencias = [196.0, 294.0, 392.0, 588.0];
-    const amplitudes = [0.20, 0.11, 0.06, 0.025];
+    const amplitudes = [0.30, 0.18, 0.10, 0.045];
+    // Dos golpes: el primero anuncia la meta y el segundo, más suave, la
+    // refuerza mientras el cuenco sigue sonando.
+    const golpes = [(0.0, 1.0), (1.5, 0.45)];
     final inicio = (sampleRate * silencioMs / 1000).round();
     for (var i = 0; i < _cuencoMilis * sampleRate ~/ 1000; i++) {
       final indice = inicio + i;
       if (indice >= samples) break;
       final t = i / sampleRate;
-      final ataque = min(1.0, t / 0.012);
-      final decaimiento = exp(-t * 2.1);
       var muestra = 0.0;
-      for (var h = 0; h < frecuencias.length; h++) {
-        muestra += amplitudes[h] * sin(2 * pi * frecuencias[h] * t);
+      for (final (retardo, factor) in golpes) {
+        final tg = t - retardo;
+        if (tg < 0) continue;
+        final ataque = min(1.0, tg / 0.010);
+        final decaimiento = exp(-tg * 1.05);
+        for (var h = 0; h < frecuencias.length; h++) {
+          muestra +=
+              amplitudes[h] *
+              factor *
+              ataque *
+              decaimiento *
+              sin(2 * pi * frecuencias[h] * tg);
+        }
       }
-      final valor = muestra * ataque * decaimiento;
+      final valor = muestra;
       view.setInt16(44 + indice * 2, (valor * 32767).round(), Endian.little);
     }
     return bytes;
