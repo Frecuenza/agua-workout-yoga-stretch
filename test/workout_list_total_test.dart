@@ -8,6 +8,7 @@ import 'package:yoga_app/models/workout.dart';
 import 'package:yoga_app/screens/workout_list_screen.dart';
 import 'package:yoga_app/services/config_service.dart';
 import 'package:yoga_app/services/rutina_service.dart';
+import 'package:yoga_app/services/todo_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 import 'package:yoga_app/utils/duracion_workout.dart';
 
@@ -85,6 +86,8 @@ void main() {
     await workouts.addWorkout(
       Workout(id: 'w', nombre: 'Mi workout', rutinaIds: const ['r1', 'r2']),
     );
+    final todos = TodoService();
+    await todos.ready;
 
     await tester.pumpWidget(
       MultiProvider(
@@ -92,6 +95,7 @@ void main() {
           ChangeNotifierProvider.value(value: rutinas),
           ChangeNotifierProvider.value(value: workouts),
           ChangeNotifierProvider.value(value: config),
+          ChangeNotifierProvider.value(value: todos),
         ],
         child: const MaterialApp(home: WorkoutListScreen()),
       ),

@@ -6,12 +6,13 @@ import 'package:yoga_app/main.dart';
 import 'package:yoga_app/services/config_service.dart';
 import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/theme_service.dart';
+import 'package:yoga_app/services/todo_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('la app arranca en la pestaña Workouts', (tester) async {
+  testWidgets('la app arranca en la pestaña To-do', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MultiProvider(
@@ -20,13 +21,14 @@ void main() {
           ChangeNotifierProvider(create: (_) => WorkoutService()),
           ChangeNotifierProvider(create: (_) => ThemeService()),
           ChangeNotifierProvider(create: (_) => ConfigService()),
+          ChangeNotifierProvider(create: (_) => TodoService()),
         ],
         child: const MyApp(),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('No hay workouts. ¡Crea uno!'), findsOneWidget);
-    expect(find.text('Workouts'), findsNWidgets(2));
+    expect(find.text('Sin pendientes'), findsOneWidget);
+    expect(find.text('To-do'), findsNWidgets(2));
   });
 
   testWidgets('Config. muestra la velocidad de la voz', (tester) async {
@@ -38,6 +40,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => WorkoutService()),
           ChangeNotifierProvider(create: (_) => ThemeService()),
           ChangeNotifierProvider(create: (_) => ConfigService()),
+          ChangeNotifierProvider(create: (_) => TodoService()),
         ],
         child: const MyApp(),
       ),
@@ -66,6 +69,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => WorkoutService()),
           ChangeNotifierProvider(create: (_) => ThemeService()),
           ChangeNotifierProvider(create: (_) => ConfigService()),
+          ChangeNotifierProvider(create: (_) => TodoService()),
         ],
         child: const MyApp(),
       ),
@@ -98,6 +102,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => WorkoutService()),
           ChangeNotifierProvider(create: (_) => ThemeService()),
           ChangeNotifierProvider(create: (_) => ConfigService()),
+          ChangeNotifierProvider(create: (_) => TodoService()),
         ],
         child: const MyApp(),
       ),

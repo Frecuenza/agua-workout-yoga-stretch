@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'services/estadisticas_service.dart';
 import 'services/rutina_service.dart';
+import 'services/todo_service.dart';
 import 'services/workout_service.dart';
 import 'services/theme_service.dart';
 import 'services/config_service.dart';
@@ -32,6 +33,8 @@ void main() async {
   await workouts.ready;
   final estadisticas = EstadisticasService();
   await estadisticas.ready;
+  final todos = TodoService();
+  await todos.ready;
 
   // Descarga de fondo las fotos ya conocidas y las que se agreguen después
   // (por ejemplo al importar CSV), para poder verlas también sin conexión.
@@ -51,6 +54,7 @@ void main() async {
         ChangeNotifierProvider.value(value: rutinas),
         ChangeNotifierProvider.value(value: workouts),
         ChangeNotifierProvider.value(value: estadisticas),
+        ChangeNotifierProvider.value(value: todos),
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider.value(value: config),
         Provider<TtsService>.value(value: tts),

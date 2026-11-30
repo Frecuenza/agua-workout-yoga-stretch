@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../services/config_service.dart';
 import '../services/rutina_service.dart';
+import '../services/todo_service.dart';
 import '../services/workout_service.dart';
 import '../utils/colores_tema.dart';
 import '../utils/duracion_workout.dart';
+import 'todo_list_screen.dart';
 import 'workout_form_screen.dart';
 import 'workout_player_screen.dart';
 
@@ -20,8 +22,8 @@ class WorkoutListScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
       ),
-      body: Consumer3<WorkoutService, RutinaService, ConfigService>(
-        builder: (context, service, rutinasService, config, child) {
+      body: Consumer4<WorkoutService, RutinaService, ConfigService, TodoService>(
+        builder: (context, service, rutinasService, config, todos, child) {
           final workouts = service.workouts;
           if (workouts.isEmpty) {
             return const Center(child: Text('No hay workouts. ¡Crea uno!'));
@@ -46,16 +48,39 @@ class WorkoutListScreen extends StatelessWidget {
                     w.descansoSegundos ?? config.descansoGlobalSegundos,
                 intervaloRepeticiones: config.intervaloRepeticiones,
               );
+              final pendientes = todos.pendientesDeWorkout(w.id);
               return Dismissible(
                 key: ValueKey(w.id),
-                direction: DismissDirection.endToStart,
+                direction: DismissDirection.horizontal,
                 background: Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.only(left: 20),
+                  color: const Color(0xFF6B8E5A),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.checklist, color: Colors.white),
+                      SizedBox(width: 8),
+                      Text(
+                        'To-do',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                secondaryBackground: Container(
                   alignment: Alignment.centerRight,
                   padding: const EdgeInsets.only(right: 20),
                   color: Theme.of(context).colorScheme.error,
                   child: const Icon(Icons.delete, color: Colors.white),
                 ),
-                confirmDismiss: (_) async {
+                confirmDismiss: (direction) async {
+                  if (direction == DismissDirection.startToEnd) {
+                    await mostrarDialogoAgregarTodo(context, w.id, w.nombre);
+                    return false;
+                  }
                   final confirmado = await showDialog<bool>(
                     context: context,
                     builder: (context) {
@@ -85,7 +110,10 @@ class WorkoutListScreen extends StatelessWidget {
                   );
                   return confirmado ?? false;
                 },
-                onDismissed: (_) => service.deleteWorkout(w.id),
+                onDismissed: (_) {
+                  context.read<TodoService>().eliminarDeWorkout(w.id);
+                  service.deleteWorkout(w.id);
+                },
                 child: Card(
                   margin: const EdgeInsets.only(bottom: 16),
                   child: ListTile(
@@ -111,7 +139,31 @@ class WorkoutListScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    title: Text(w.nombre),
+                    title: Row(
+                      children: [
+                        Expanded(child: Text(w.nombre)),
+                        if (pendientes > 0)
+                          Container(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF6B8E5A).withAlpha(30),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$pendientes',
+                              style: const TextStyle(
+                                color: Color(0xFF6B8E5A),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                     subtitle: Text(
                       '${w.rutinaIds.length} rut · '
                       '${formatearDuracionTotal(totalSegundos)}'
