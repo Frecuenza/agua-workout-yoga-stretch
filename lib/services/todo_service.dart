@@ -42,19 +42,29 @@ class TodoService with ChangeNotifier {
   List<TodoItem> deWorkout(String workoutId) =>
       _items.where((i) => i.workoutId == workoutId).toList();
 
-  int pendientesDeWorkout(String workoutId) =>
-      _items.where((i) => i.workoutId == workoutId && !i.hecho).length;
+  int cantidadDeWorkout(String workoutId) =>
+      _items.where((i) => i.workoutId == workoutId).length;
 
-  Future<void> agregar(TodoItem item) async {
-    _items.add(item);
-    await _guardar();
-    notifyListeners();
+  /// Nombres de listas únicas, en orden de primera aparición.
+  List<String> listas() {
+    final vistas = <String>{};
+    final resultado = <String>[];
+    for (final item in _items) {
+      if (vistas.add(item.lista)) resultado.add(item.lista);
+    }
+    return resultado;
   }
 
-  Future<void> toggleHecho(String id) async {
-    final idx = _items.indexWhere((i) => i.id == id);
-    if (idx < 0) return;
-    _items[idx] = _items[idx].copyWith(hecho: !_items[idx].hecho);
+  List<TodoItem> deLista(String lista) =>
+      _items.where((i) => i.lista == lista).toList();
+
+  Future<void> agregar(TodoItem item) async {
+    // Evitar duplicar el mismo workout en la misma lista.
+    final yaExiste = _items.any(
+      (i) => i.workoutId == item.workoutId && i.lista == item.lista,
+    );
+    if (yaExiste) return;
+    _items.add(item);
     await _guardar();
     notifyListeners();
   }

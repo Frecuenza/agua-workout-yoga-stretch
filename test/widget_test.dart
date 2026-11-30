@@ -27,7 +27,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Sin pendientes'), findsOneWidget);
+    expect(find.text('Sin listas'), findsOneWidget);
     expect(find.text('To-do'), findsNWidgets(2));
   });
 

@@ -48,7 +48,7 @@ class WorkoutListScreen extends StatelessWidget {
                     w.descansoSegundos ?? config.descansoGlobalSegundos,
                 intervaloRepeticiones: config.intervaloRepeticiones,
               );
-              final pendientes = todos.pendientesDeWorkout(w.id);
+              final enListas = todos.cantidadDeWorkout(w.id);
               return Dismissible(
                 key: ValueKey(w.id),
                 direction: DismissDirection.horizontal,
@@ -142,7 +142,7 @@ class WorkoutListScreen extends StatelessWidget {
                     title: Row(
                       children: [
                         Expanded(child: Text(w.nombre)),
-                        if (pendientes > 0)
+                        if (enListas > 0)
                           Container(
                             margin: const EdgeInsets.only(left: 8),
                             padding: const EdgeInsets.symmetric(
@@ -154,7 +154,7 @@ class WorkoutListScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              '$pendientes',
+                              '$enListas',
                               style: const TextStyle(
                                 color: Color(0xFF6B8E5A),
                                 fontSize: 11,

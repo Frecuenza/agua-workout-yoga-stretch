@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/rutina.dart';
 import '../models/todo_item.dart';
+import '../services/config_service.dart';
+import '../services/rutina_service.dart';
 import '../services/todo_service.dart';
 import '../services/workout_service.dart';
+import '../utils/duracion_workout.dart';
+import 'workout_player_screen.dart';
 
 class TodoListScreen extends StatelessWidget {
   const TodoListScreen({super.key});
@@ -17,14 +22,10 @@ class TodoListScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
       ),
-      body: Consumer2<TodoService, WorkoutService>(
-        builder: (context, todos, workoutsService, _) {
-          final workouts = workoutsService.workouts;
-          final conPendientes = workouts
-              .where((w) => todos.deWorkout(w.id).isNotEmpty)
-              .toList();
-
-          if (conPendientes.isEmpty) {
+      body: Consumer4<TodoService, WorkoutService, RutinaService, ConfigService>(
+        builder: (context, todos, workoutsService, rutinasService, config, _) {
+          final listas = todos.listas();
+          if (listas.isEmpty) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
@@ -38,12 +39,12 @@ class TodoListScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Sin pendientes',
+                      'Sin listas',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Deslizá un workout hacia la derecha para agregar un to-do.',
+                      'Deslizá un workout hacia la derecha para agregarlo a una lista.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.outline,
@@ -57,11 +58,10 @@ class TodoListScreen extends StatelessWidget {
 
           return ListView.builder(
             padding: const EdgeInsets.all(16),
-            itemCount: conPendientes.length,
+            itemCount: listas.length,
             itemBuilder: (context, index) {
-              final workout = conPendientes[index];
-              final items = todos.deWorkout(workout.id);
-              final pendientes = items.where((i) => !i.hecho).length;
+              final nombreLista = listas[index];
+              final items = todos.deLista(nombreLista);
               return Card(
                 margin: const EdgeInsets.only(bottom: 16),
                 child: Padding(
@@ -69,47 +69,45 @@ class TodoListScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              workout.nombre,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          if (pendientes > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF6B8E5A).withAlpha(30),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8, bottom: 4),
+                        child: Row(
+                          children: [
+                            Expanded(
                               child: Text(
-                                '$pendientes',
-                                style: const TextStyle(
-                                  color: Color(0xFF6B8E5A),
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12,
-                                ),
+                                nombreLista,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
-                          IconButton(
-                            icon: const Icon(Icons.add, size: 20),
-                            tooltip: 'Agregar to-do',
-                            onPressed: () => mostrarDialogoAgregarTodo(
-                              context,
-                              workout.id,
-                              workout.nombre,
+                            Text(
+                              '${items.length}',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.outline,
+                                fontSize: 13,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      ...items.map(
-                        (item) => Dismissible(
+                      ...items.map((item) {
+                        final workout = workoutsService.getWorkout(item.workoutId);
+                        if (workout == null) {
+                          return const SizedBox.shrink();
+                        }
+                        final rutinas = workout.rutinaIds
+                            .map(rutinasService.getRutina)
+                            .whereType<Rutina>()
+                            .toList();
+                        final totalSegundos = segundosTotalesWorkout(
+                          workout,
+                          rutinas: rutinas,
+                          descansoSegundos:
+                              workout.descansoSegundos ??
+                              config.descansoGlobalSegundos,
+                          intervaloRepeticiones: config.intervaloRepeticiones,
+                        );
+                        return Dismissible(
                           key: ValueKey(item.id),
                           direction: DismissDirection.endToStart,
                           background: Container(
@@ -123,26 +121,43 @@ class TodoListScreen extends StatelessWidget {
                             ),
                           ),
                           onDismissed: (_) => todos.eliminar(item.id),
-                          child: CheckboxListTile(
-                            dense: true,
+                          child: ListTile(
                             contentPadding: EdgeInsets.zero,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            value: item.hecho,
-                            onChanged: (_) => todos.toggleHecho(item.id),
-                            title: Text(
-                              item.texto,
-                              style: TextStyle(
-                                decoration: item.hecho
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                                color: item.hecho
-                                    ? Theme.of(context).colorScheme.outline
-                                    : null,
-                              ),
+                            leading: const Icon(
+                              Icons.fitness_center,
+                              color: Color(0xFF6B8E5A),
                             ),
+                            title: Text(workout.nombre),
+                            subtitle: Text(
+                              '${rutinas.length} rut · ${formatearDuracionTotal(totalSegundos)}',
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.play_arrow_rounded),
+                              tooltip: 'Iniciar',
+                              onPressed: rutinas.isEmpty
+                                  ? null
+                                  : () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => WorkoutPlayerScreen(
+                                          workout: workout,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                            onTap: rutinas.isEmpty
+                                ? null
+                                : () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => WorkoutPlayerScreen(
+                                        workout: workout,
+                                      ),
+                                    ),
+                                  ),
                           ),
-                        ),
-                      ),
+                        );
+                      }),
                     ],
                   ),
                 ),
@@ -160,35 +175,69 @@ Future<void> mostrarDialogoAgregarTodo(
   String workoutId,
   String workoutNombre,
 ) async {
+  final todos = context.read<TodoService>();
+  final listas = todos.listas();
   final controller = TextEditingController();
+  final seleccionada = ValueNotifier<String?>(null);
+
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) {
       return AlertDialog(
-        title: const Text('Nuevo to-do'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              workoutNombre,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.outline,
-                fontSize: 13,
+        title: const Text('Agregar a lista'),
+        content: ValueListenableBuilder<String?>(
+          valueListenable: seleccionada,
+          builder: (context, sel, _) {
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    workoutNombre,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.outline,
+                      fontSize: 13,
+                    ),
+                  ),
+                  if (listas.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final l in listas)
+                          ChoiceChip(
+                            label: Text(l),
+                            selected: sel == l,
+                            onSelected: (_) {
+                              seleccionada.value = l;
+                              controller.text = l;
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre de la lista',
+                      hintText: 'Ej: Lunes',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (v) {
+                      final t = v.trim();
+                      seleccionada.value = listas.contains(t) ? t : null;
+                    },
+                    onSubmitted: (_) => Navigator.pop(context, true),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: '¿Qué hay que hacer?',
-                border: OutlineInputBorder(),
-              ),
-              onSubmitted: (_) => Navigator.pop(context, true),
-            ),
-          ],
+            );
+          },
         ),
         actions: [
           TextButton(
@@ -203,14 +252,15 @@ Future<void> mostrarDialogoAgregarTodo(
       );
     },
   );
-  if (ok == true && controller.text.trim().isNotEmpty) {
-    context.read<TodoService>().agregar(
-      TodoItem(
-        id: const Uuid().v4(),
-        workoutId: workoutId,
-        texto: controller.text.trim(),
-      ),
+
+  final nombre = controller.text.trim();
+  if (ok == true && nombre.isNotEmpty) {
+    todos.agregar(
+      TodoItem(id: const Uuid().v4(), workoutId: workoutId, lista: nombre),
     );
   }
-  WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    controller.dispose();
+    seleccionada.dispose();
+  });
 }
