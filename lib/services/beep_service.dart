@@ -8,7 +8,7 @@ import 'package:audioplayers/audioplayers.dart';
 /// Se usan cuatro sonidos claramente distintos: aviso, repetición, fin suave
 /// y cuenco de finalización del workout.
 class BeepService {
-  static const int _cuencoMilis = 3800;
+  static const int _cuencoMilis = 4800;
 
   final Map<String, Uint8List> _cache = {};
   final Set<AudioPlayer> _players = {};
@@ -27,8 +27,8 @@ class BeepService {
   Future<void> fin() => _reproducir('fin', const [(880, 120)]);
 
   /// Gong/cuenco tibetano al terminar **todo** el workout: tono agudo y
-  /// metálico, más fuerte y prolongado que los pitidos, con dos golpes para
-  /// marcar la meta.
+  /// metálico, más fuerte y prolongado que los pitidos, con tres golpes
+  /// decrecientes que quedan como una campanada de meta.
   Future<void> workoutCompletado() async {
     final bytes = _cache.putIfAbsent('cuenco', _wavCuenco);
     await _reproducirBytes(bytes, _cuencoMilis);
@@ -177,9 +177,9 @@ class BeepService {
     // el altavoz del celular. Así suena a gong/cuenco tibetano golpeado.
     const frecuencias = [440.0, 660.0, 880.0, 1320.0];
     const amplitudes = [0.30, 0.20, 0.12, 0.07];
-    // Dos golpes: el primero anuncia la meta y el segundo, más suave, la
-    // refuerza mientras el cuenco sigue sonando.
-    const golpes = [(0.0, 1.0), (1.5, 0.45)];
+    // Tres golpes decrecientes: el primero anuncia la meta y los otros dos la
+    // repiten como una campanada mientras el cuenco sigue sonando.
+    const golpes = [(0.0, 1.0), (1.6, 0.5), (3.1, 0.32)];
     final inicio = (sampleRate * silencioMs / 1000).round();
     for (var i = 0; i < _cuencoMilis * sampleRate ~/ 1000; i++) {
       final indice = inicio + i;
