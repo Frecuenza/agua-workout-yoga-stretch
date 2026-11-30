@@ -26,8 +26,9 @@ class BeepService {
   /// que antes marcaba los segundos 3 y 2 de la cuenta regresiva.
   Future<void> fin() => _reproducir('fin', const [(880, 120)]);
 
-  /// Cuenco tibetano al terminar **todo** el workout: más fuerte y prolongado
-  /// que los pitidos, con dos golpes y decaimiento largo para marcar la meta.
+  /// Gong/cuenco tibetano al terminar **todo** el workout: tono agudo y
+  /// metálico, más fuerte y prolongado que los pitidos, con dos golpes para
+  /// marcar la meta.
   Future<void> workoutCompletado() async {
     final bytes = _cache.putIfAbsent('cuenco', _wavCuenco);
     await _reproducirBytes(bytes, _cuencoMilis);
@@ -172,8 +173,10 @@ class BeepService {
     cadena(36, 'data');
     view.setUint32(40, datos, Endian.little);
 
-    const frecuencias = [196.0, 294.0, 392.0, 588.0];
-    const amplitudes = [0.30, 0.18, 0.10, 0.045];
+    // Armónicos más agudos: los graves de un cuenco grande casi no se oyen en
+    // el altavoz del celular. Así suena a gong/cuenco tibetano golpeado.
+    const frecuencias = [440.0, 660.0, 880.0, 1320.0];
+    const amplitudes = [0.30, 0.20, 0.12, 0.07];
     // Dos golpes: el primero anuncia la meta y el segundo, más suave, la
     // refuerza mientras el cuenco sigue sonando.
     const golpes = [(0.0, 1.0), (1.5, 0.45)];
@@ -196,6 +199,9 @@ class BeepService {
               decaimiento *
               sin(2 * pi * frecuencias[h] * tg);
         }
+        // Chispazo inicial del golpe: agudo y muy breve, le da el carácter
+        // metálico y se escucha bien incluso en altavoces pequeños.
+        muestra += 0.12 * factor * exp(-tg * 90) * sin(2 * pi * 1760 * tg);
       }
       final valor = muestra;
       view.setInt16(44 + indice * 2, (valor * 32767).round(), Endian.little);
