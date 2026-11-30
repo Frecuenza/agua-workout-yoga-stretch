@@ -18,7 +18,7 @@ class TodoListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('To-do'),
+        title: const Text('Plan'),
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
       ),
@@ -39,12 +39,12 @@ class TodoListScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Sin listas',
+                      'Sin planes',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Deslizá un workout hacia la derecha para agregarlo a una lista.',
+                      'Deslizá un workout hacia la derecha para agregarlo a un plan.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.outline,
@@ -184,7 +184,7 @@ Future<void> mostrarDialogoAgregarTodo(
     context: context,
     builder: (context) {
       return AlertDialog(
-        title: const Text('Agregar a lista'),
+        title: const Text('Agregar al plan'),
         content: ValueListenableBuilder<String?>(
           valueListenable: seleccionada,
           builder: (context, sel, _) {
@@ -224,7 +224,7 @@ Future<void> mostrarDialogoAgregarTodo(
                     autofocus: true,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: const InputDecoration(
-                      labelText: 'Nombre de la lista',
+                      labelText: 'Nombre del plan',
                       hintText: 'Ej: Lunes',
                       border: OutlineInputBorder(),
                     ),

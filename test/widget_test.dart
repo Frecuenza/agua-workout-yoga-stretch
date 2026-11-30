@@ -12,7 +12,7 @@ import 'package:yoga_app/services/workout_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('la app arranca en la pestaña To-do', (tester) async {
+  testWidgets('la app arranca en la pestaña Plan', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MultiProvider(
@@ -27,8 +27,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Sin listas'), findsOneWidget);
-    expect(find.text('To-do'), findsNWidgets(2));
+    expect(find.text('Sin planes'), findsOneWidget);
+    expect(find.text('Plan'), findsNWidgets(2));
   });
 
   testWidgets('Config. muestra la velocidad de la voz', (tester) async {

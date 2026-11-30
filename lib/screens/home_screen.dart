@@ -14,7 +14,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _indice = 0; // To-do por defecto
+  int _indice = 0; // Plan por defecto
 
   static const _paginas = [
     TodoListScreen(),
@@ -32,7 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedIndex: _indice,
         onDestinationSelected: (i) => setState(() => _indice = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.checklist), label: 'To-do'),
+          NavigationDestination(icon: Icon(Icons.checklist), label: 'Plan'),
           NavigationDestination(
             icon: Icon(Icons.fitness_center),
             label: 'Workouts',

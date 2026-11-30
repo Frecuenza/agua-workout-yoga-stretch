@@ -42,7 +42,7 @@ void main() {
 
     await tester.drag(find.text('Piernas'), const Offset(400, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Agregar a lista'), findsOneWidget);
+    expect(find.text('Agregar al plan'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Lunes');
     await tester.tap(find.text('Agregar'));
@@ -52,7 +52,7 @@ void main() {
     expect(todos.deWorkout('w1').single.lista, 'Lunes');
   });
 
-  testWidgets('To-do agrupa por lista y permite iniciar el workout', (
+  testWidgets('Plan agrupa por lista y permite iniciar el workout', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});

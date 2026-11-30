@@ -61,7 +61,7 @@ class WorkoutListScreen extends StatelessWidget {
                       Icon(Icons.checklist, color: Colors.white),
                       SizedBox(width: 8),
                       Text(
-                        'To-do',
+                        'Plan',
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
