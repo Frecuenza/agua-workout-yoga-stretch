@@ -35,6 +35,25 @@ void main() {
     expect(recargado.leerInstrucciones, isTrue);
   });
 
+  test('las opciones de detalle de las instrucciones persisten', () async {
+    SharedPreferences.setMockInitialValues({});
+    final config = ConfigService();
+    await config.ready;
+
+    // Por defecto se mantiene el comportamiento anterior: repeticiones sí,
+    // segundos no.
+    expect(config.decirRepeticiones, isTrue);
+    expect(config.decirSegundos, isFalse);
+
+    await config.setDecirRepeticiones(false);
+    await config.setDecirSegundos(true);
+
+    final recargado = ConfigService();
+    await recargado.ready;
+    expect(recargado.decirRepeticiones, isFalse);
+    expect(recargado.decirSegundos, isTrue);
+  });
+
   test('la velocidad de la voz persiste y se limita al rango', () async {
     SharedPreferences.setMockInitialValues({});
     final config = ConfigService();

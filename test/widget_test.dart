@@ -55,6 +55,38 @@ void main() {
     );
   });
 
+  testWidgets('Config. permite elegir qué se dice en las instrucciones', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => RutinaService()),
+          ChangeNotifierProvider(create: (_) => WorkoutService()),
+          ChangeNotifierProvider(create: (_) => ThemeService()),
+          ChangeNotifierProvider(create: (_) => ConfigService()),
+        ],
+        child: const MyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Detalle de las instrucciones'),
+      100,
+    );
+    await tester.tap(find.text('Detalle de las instrucciones'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Decir segundos'), findsOneWidget);
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('el importador ofrece borrar las rutinas existentes', (
     tester,
   ) async {
@@ -73,19 +105,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 12; i++) {
-      if (find.text('Importar rutinas (CSV)').evaluate().isNotEmpty) break;
-      await tester.drag(find.byType(ListView).last, const Offset(0, -300));
-      await tester.pumpAndSettle();
-    }
+    await tester.scrollUntilVisible(
+      find.text('Importar rutinas (CSV)'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Importar rutinas (CSV)'));
     await tester.pumpAndSettle();
 
-    for (var i = 0; i < 12; i++) {
-      if (find.text('Borrar rutinas existentes').evaluate().isNotEmpty) break;
-      await tester.drag(find.byType(ListView).last, const Offset(0, -300));
-      await tester.pumpAndSettle();
-    }
+    await tester.scrollUntilVisible(
+      find.text('Borrar rutinas existentes'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Borrar rutinas existentes'), findsOneWidget);
   });
 }

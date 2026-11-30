@@ -19,6 +19,8 @@ class ConfigService with ChangeNotifier {
   static const String _keyIntervalo = 'intervalo_repeticiones_segundos';
   static const String _keyConteo = 'segundos_conteo_aviso';
   static const String _keyLeerInstrucciones = 'leer_instrucciones';
+  static const String _keyDecirRepeticiones = 'leer_repeticiones_instrucciones';
+  static const String _keyDecirSegundos = 'leer_segundos_instrucciones';
   static const String _keyLecturaVoz = 'lectura_voz';
   static const String _keyLeerDescripcion = 'leer_descripcion_voz';
   static const String _keyVelocidadVoz = 'velocidad_voz';
@@ -34,6 +36,8 @@ class ConfigService with ChangeNotifier {
   int _intervaloRepeticiones = intervaloPorDefecto;
   int _segundosConteo = conteoPorDefecto;
   bool _leerInstrucciones = false;
+  bool _decirRepeticiones = true;
+  bool _decirSegundos = false;
   ModoLecturaVoz _modoLecturaVoz = ModoLecturaVoz.titulo;
   double _velocidadVoz = velocidadVozPorDefecto;
   bool _comandosVoz = true;
@@ -42,6 +46,8 @@ class ConfigService with ChangeNotifier {
   int get intervaloRepeticiones => _intervaloRepeticiones;
   int get segundosConteo => _segundosConteo;
   bool get leerInstrucciones => _leerInstrucciones;
+  bool get decirRepeticiones => _decirRepeticiones;
+  bool get decirSegundos => _decirSegundos;
   ModoLecturaVoz get modoLecturaVoz => _modoLecturaVoz;
   double get velocidadVoz => _velocidadVoz;
   bool get comandosVoz => _comandosVoz;
@@ -59,6 +65,8 @@ class ConfigService with ChangeNotifier {
     _intervaloRepeticiones = prefs.getInt(_keyIntervalo) ?? intervaloPorDefecto;
     _segundosConteo = prefs.getInt(_keyConteo) ?? conteoPorDefecto;
     _leerInstrucciones = prefs.getBool(_keyLeerInstrucciones) ?? false;
+    _decirRepeticiones = prefs.getBool(_keyDecirRepeticiones) ?? true;
+    _decirSegundos = prefs.getBool(_keyDecirSegundos) ?? false;
     _comandosVoz = prefs.getBool(_keyComandosVoz) ?? true;
     final velocidadGuardada = prefs.getDouble(_keyVelocidadVoz);
     if (velocidadGuardada != null) {
@@ -107,6 +115,22 @@ class ConfigService with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyLeerInstrucciones, value);
+  }
+
+  /// Cantidad de repeticiones que se lee al iniciar un paso por repeticiones.
+  Future<void> setDecirRepeticiones(bool value) async {
+    _decirRepeticiones = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyDecirRepeticiones, value);
+  }
+
+  /// Duración en segundos que se lee al iniciar un paso por tiempo.
+  Future<void> setDecirSegundos(bool value) async {
+    _decirSegundos = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyDecirSegundos, value);
   }
 
   /// Activa/desactiva el reconocimiento de «stop» y «play» durante el workout.

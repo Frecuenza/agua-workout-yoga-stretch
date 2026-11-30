@@ -44,6 +44,56 @@ class _BeepSpy extends BeepService {
   Future<void> dispose() async {}
 }
 
+Future<_TtsSpy> _armarInstrucciones(
+  WidgetTester tester, {
+  required ConfigService config,
+  required List<Rutina> rutinas,
+}) async {
+  final servicioRutinas = RutinaService();
+  await servicioRutinas.ready;
+  for (final rutina in rutinas) {
+    await servicioRutinas.addRutina(rutina);
+  }
+  final workouts = WorkoutService();
+  await workouts.ready;
+
+  final tts = _TtsSpy(config: config);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: servicioRutinas),
+        ChangeNotifierProvider.value(value: workouts),
+        ChangeNotifierProvider.value(value: config),
+        Provider<TtsService>.value(value: tts),
+      ],
+      child: MaterialApp(
+        home: WorkoutPlayerScreen(
+          workout: Workout(
+            id: 'w',
+            nombre: 'Rutina',
+            rutinaIds: rutinas.map((r) => r.id).toList(),
+            descansoSegundos: 0,
+          ),
+          beeps: _BeepSpy(),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return tts;
+}
+
+Rutina _rutinaInstrucciones() => Rutina(
+  id: 'r',
+  nombre: 'Respiración',
+  duracion: 15,
+  repeticiones: 0,
+  instrucciones: const [
+    Instruccion(texto: 'Inhala', duracionSegundos: 10),
+    Instruccion(texto: 'Salta', repeticiones: 5),
+  ],
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -177,5 +227,51 @@ void main() {
     await tester.tap(find.text('Siguiente'));
     await tester.pumpAndSettle();
     expect(tts.instrucciones, ['Inicio. Inhala', 'Exhala', 'Inicio. Estira']);
+  });
+
+  testWidgets('se puede elegir decir segundos y no repeticiones', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final config = ConfigService();
+    await config.ready;
+    await config.setLeerInstrucciones(true);
+    await config.setDecirSegundos(true);
+    await config.setDecirRepeticiones(false);
+
+    final tts = await _armarInstrucciones(
+      tester,
+      config: config,
+      rutinas: [_rutinaInstrucciones()],
+    );
+
+    expect(tts.instrucciones, ['Inicio. Inhala, 10 segundos']);
+
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(tts.instrucciones, ['Inicio. Inhala, 10 segundos', 'Salta']);
+  });
+
+  testWidgets('con ambos detalles apagados solo se lee el texto', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final config = ConfigService();
+    await config.ready;
+    await config.setLeerInstrucciones(true);
+    await config.setDecirRepeticiones(false);
+    await config.setDecirSegundos(false);
+
+    final tts = await _armarInstrucciones(
+      tester,
+      config: config,
+      rutinas: [_rutinaInstrucciones()],
+    );
+
+    expect(tts.instrucciones, ['Inicio. Inhala']);
+
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(tts.instrucciones, ['Inicio. Inhala', 'Salta']);
   });
 }
