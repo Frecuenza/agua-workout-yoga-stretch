@@ -8,7 +8,7 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
   - Al guardar, es obligatorio ingresar **duración o repeticiones**, pero **nunca ambas** en la misma rutina. Al escribir una se limpia la otra automáticamente.
   - **Instrucciones numeradas**: se pueden agregar pasos con texto y **duración en segundos O repeticiones** (nunca ambas en el mismo paso). Se pueden subir, bajar y eliminar. Si la rutina tiene instrucciones, sus duraciones/repeticiones se **suman** y reemplazan a las del formulario.
   - La descripción se muestra formateada por defecto; al tocar "Editar" se ve el código Markdown y el botón ojo 👁️ permite previsualizar.
-- **Workouts** (CRUD completo): nombre, descripción Markdown y selección múltiple de rutinas.
+- **Workouts** (CRUD completo): nombre, **Referencia** en Markdown (notas/ajustes del workout) y selección múltiple de rutinas.
   - Una rutina puede pertenecer a **varios workouts**.
   - Se pueden agregar rutinas a workouts desde la lista (botón ➕) o desde el formulario de la rutina.
   - En el formulario del workout ya no se listan todas las rutinas: el botón **Agregar** abre una **pantalla completa** con **buscador en vivo**, el interruptor **Solo sin asignar** (activo por defecto) y paginación de **10 en 10** con "Cargar más". Al desactivar el interruptor se muestran todas las rutinas, excepto las ya agregadas al workout actual. Se pueden marcar varias y confirmar de una vez.
@@ -21,7 +21,7 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
   - Buscador en vivo (sin presionar Enter) por nombre de rutina o de workout.
   - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
 - **Stats**: nuevo destino del menú, después de **Rutinas** (`Workouts · Rutinas · Stats · Config.`). Cada workout completado se guarda localmente y se muestran **workouts**, **minutos**, **racha**, **últimos 7 días**, un mini gráfico de constancia y el historial de workouts realizados.
-- **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** y pantalla final de "Workout completado".
+- **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** y pantalla final de "Workout completado" con la **Referencia** del workout editable para anotar ajustes de la sesión.
   - Una rutina sin instrucciones se ejecuta según su único valor: si es de **duración**, hace cuenta regresiva; si es de **repeticiones**, avanza una repetición por intervalo.
   - Con **instrucciones**, se muestra solo el **título y el paso actual** (sin descripción). Los pasos avanzan uno por uno. Las instrucciones **no** aparecen en preparación ni en descansos.
   - En los pasos o rutinas de **tiempo**, al quedar **N segundos** (configurable, 3 por defecto) aparece un contador grande y **suena un tono sutil en cada segundo** (3, 2 y 1 con el valor por defecto). En **0** suena el **aviso claro** (el tono que antes marcaba 3 y 2), más fuerte y distinto del conteo. Al terminar **todo el workout** suena un **gong/cuenco tibetano agudo y metálico, más fuerte y prolongado** (tres golpes decrecientes como campanada y cola larga) que marca la meta, distinto de los pitidos de cada paso o repetición.
