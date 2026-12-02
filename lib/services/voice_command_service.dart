@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -21,7 +20,7 @@ abstract class SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
-    Duration pauseFor = const Duration(seconds: 4),
+    Duration pauseFor = const Duration(milliseconds: 800),
   });
 
   Future<void> detener();
@@ -53,21 +52,27 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
-    Duration pauseFor = const Duration(seconds: 4),
+    Duration pauseFor = const Duration(milliseconds: 800),
   }) async {
     // Sin `listenFor`: la sesión termina por silencio/error, nunca a mitad de
     // una frase por un temporizador fijo.
     final escuchando = await _speech.listen(
       onResult: (resultado) =>
           onResultado(resultado.recognizedWords, resultado.finalResult),
-      partialResults: true,
       listenOptions: SpeechListenOptions(
         cancelOnError: true,
         partialResults: true,
         listenMode: ListenMode.confirmation,
         localeId: localeId,
         pauseFor: pauseFor,
-        contextualPhrases: const ['stop', 'play', 'start', 'pause'],
+        contextualPhrases: const [
+          'stop',
+          'play',
+          'start',
+          'pause',
+          'resume',
+          'estop',
+        ],
       ),
     );
     if (!escuchando) {
@@ -93,7 +98,7 @@ class NoOpSpeechRecognizer implements SpeechRecognizer {
   Future<void> escuchar({
     required void Function(String texto, bool esFinal) onResultado,
     required String localeId,
-    Duration pauseFor = const Duration(seconds: 4),
+    Duration pauseFor = const Duration(milliseconds: 800),
   }) async {}
 
   @override
@@ -103,25 +108,31 @@ class NoOpSpeechRecognizer implements SpeechRecognizer {
 /// Escucha permanente mientras el reproductor está abierto y traduce frases
 /// como «stop» / «play» en comandos de pausa y reanudación.
 ///
-/// El reconocimiento se reinicia casi de inmediato después de cada silencio o
-/// error: Android cierra la sesión cuando deja de detectar voz y cualquier
-/// hueco hace que se pierda la palabra que se dice justo en ese momento. El
-/// pitido del reconocedor está silenciado mientras la escucha está activa, así
-/// que no hace falta espaciar los reinicios.
+/// El reconocimiento se reinicia casi de inmediato después de cada silencio,
+/// error u orden: Android cierra la sesión cuando deja de detectar voz y
+/// cualquier hueco hace que se pierda la palabra que se dice justo en ese
+/// momento. Además, al reconocer una orden se corta la sesión en el acto (en
+/// lugar de esperar a que el plugin avise que terminó), porque esa espera era
+/// la principal causa de que «play» después de «stop» no se detectara. El
+/// pitido del reconocedor está silenciado mientras la escucha está activa.
 class VoiceCommandService {
   static const MethodChannel _canal = MethodChannel(
     'com.example.yoga_app/voice_commands',
   );
-  static const Duration _reinicio = Duration(milliseconds: 250);
-  static const Duration _reinicioError = Duration(milliseconds: 800);
+  static const Duration _reinicio = Duration(milliseconds: 120);
+  static const Duration _reinicioError = Duration(milliseconds: 500);
   static const Duration _reinicioPermanente = Duration(seconds: 5);
-  static const Duration _dedupe = Duration(milliseconds: 3000);
+  static const Duration _reinicioBusy = Duration(milliseconds: 250);
+  static const Duration _dedupe = Duration(seconds: 2);
+  static const Duration _pauseFor = Duration(milliseconds: 800);
+  static const Duration _vigilanciaDuracion = Duration(milliseconds: 1200);
 
   final SpeechRecognizer _recognizer;
   final StreamController<VoiceCommand> _controller =
       StreamController<VoiceCommand>.broadcast(sync: true);
 
   Timer? _reinicioTimer;
+  Timer? _vigilancia;
   bool _activo = false;
   bool _inicializado = false;
   bool _escuchaSolicitada = false;
@@ -162,8 +173,25 @@ class VoiceCommandService {
         .where((palabra) => palabra.isNotEmpty)
         .toList();
 
-    const pausaClara = {'stop', 'pause', 'estop', 'halt'};
-    const reanudarClaro = {'play', 'start', 'resume'};
+    const pausaClara = {
+      'stop',
+      'pause',
+      'estop',
+      'estap',
+      'stap',
+      'stopa',
+      'paus',
+      'halt',
+    };
+    const reanudarClaro = {
+      'play',
+      'start',
+      'resume',
+      'plei',
+      'plai',
+      'pley',
+      'continue',
+    };
     var ultimaPausa = -1;
     var ultimoPlay = -1;
     for (var i = 0; i < palabras.length; i++) {
@@ -175,8 +203,32 @@ class VoiceCommandService {
     }
 
     if (palabras.length != 1) return null;
-    const pausaUnica = {'para', 'pausa', 'pare', 'deten', 'alto'};
-    const reanudarUnico = {'reanuda', 'reanua', 'continua', 'sigue'};
+    // Palabras en español que también aparecen en descripciones: solo cuentan
+    // si el usuario dijo exactamente esa palabra, para no pausar por error
+    // cuando la voz del workout lee una frase.
+    const pausaUnica = {
+      'para',
+      'pausa',
+      'pare',
+      'deten',
+      'detente',
+      'detener',
+      'parar',
+      'alto',
+      'basta',
+      'top',
+    };
+    const reanudarUnico = {
+      'reanuda',
+      'reanua',
+      'continua',
+      'sigue',
+      'continuar',
+      'seguir',
+      'reanudar',
+      'arranca',
+      'arrancar',
+    };
     if (pausaUnica.contains(palabras.first)) return VoiceCommand.pause;
     if (reanudarUnico.contains(palabras.first)) return VoiceCommand.play;
     return null;
@@ -264,15 +316,32 @@ class VoiceCommandService {
       await _recognizer.escuchar(
         onResultado: _onResultado,
         localeId: _localeIdParaComandos(),
+        pauseFor: _pauseFor,
       );
+      // El plugin espera `pauseFor` después de onEndOfSpeech antes de avisar
+      // que terminó; si se deja actuar solo, hay una ventana muerta de casi un
+      // segundo en la que no se escucha. La vigilancia corta la sesión un poco
+      // después del silencio y la reinicia, reduciendo ese hueco.
+      _reiniciarVigilancia();
     } catch (_) {
       _escuchaSolicitada = false;
       _programarReinicio(_reinicioError);
     }
   }
 
+  void _reiniciarVigilancia() {
+    _vigilancia?.cancel();
+    if (!_activo || !_escuchaSolicitada) return;
+    _vigilancia = Timer(_vigilanciaDuracion, () {
+      if (!_activo || !_escuchaSolicitada) return;
+      unawaited(_reiniciarSesion());
+    });
+  }
+
   void _onResultado(String texto, bool esFinal) {
     if (!_activo) return;
+    // Mientras el usuario habla, se posterga el corte por silencio.
+    _reiniciarVigilancia();
     final comando = comandoDesdeTexto(texto);
     if (comando == null) return;
 
@@ -285,13 +354,33 @@ class VoiceCommandService {
     _ultimoComando = comando;
     _ultimoComandoEn = ahora;
     _controller.add(comando);
-    // No se reinicia aquí: la sesión actual sigue viva y un reinicio crearía
-    // un hueco justo cuando el usuario puede decir la siguiente orden.
+
+    // Al reconocer una orden se corta la sesión y se reinicia enseguida. Si se
+    // deja terminar sola, el plugin espera `pauseFor` después de onEndOfSpeech
+    // antes de avisar que terminó: durante esa espera no se escucha nada y la
+    // siguiente orden (por ejemplo «play» después de «stop») se perdía.
+    unawaited(_reiniciarSesion());
+  }
+
+  Future<void> _reiniciarSesion() async {
+    _reinicioTimer?.cancel();
+    _reinicioTimer = null;
+    _vigilancia?.cancel();
+    _vigilancia = null;
+    _escuchaSolicitada = false;
+    try {
+      await _recognizer.detener();
+    } catch (_) {
+      // Si ya estaba detenido, el reinicio programado abajo lo retoma.
+    }
+    if (!_activo) return;
+    _programarReinicio(_reinicio);
   }
 
   void _onStatus(String estado) {
     if (estado == SpeechToText.listeningStatus) {
       _escuchaSolicitada = true;
+      _reiniciarVigilancia();
       return;
     }
     if (estado == SpeechToText.doneStatus ||
@@ -303,11 +392,22 @@ class VoiceCommandService {
 
   void _onError(String mensaje, bool permanente) {
     _escuchaSolicitada = false;
-    _programarReinicio(permanente ? _reinicioPermanente : _reinicioError);
+    if (permanente) {
+      _programarReinicio(_reinicioPermanente);
+      return;
+    }
+    // «busy» suele ser el reconocedor que todavía está cerrando la sesión
+    // anterior: conviene reintentar pronto para no perder la orden siguiente.
+    final retardo = mensaje.toLowerCase().contains('busy')
+        ? _reinicioBusy
+        : _reinicioError;
+    _programarReinicio(retardo);
   }
 
   void _programarReinicio(Duration retardo) {
     _reinicioTimer?.cancel();
+    _vigilancia?.cancel();
+    _vigilancia = null;
     if (!_activo) return;
     _reinicioTimer = Timer(retardo, () {
       unawaited(_escuchar());
@@ -318,6 +418,8 @@ class VoiceCommandService {
     _activo = false;
     _reinicioTimer?.cancel();
     _reinicioTimer = null;
+    _vigilancia?.cancel();
+    _vigilancia = null;
     _escuchaSolicitada = false;
     try {
       await _recognizer.detener();
