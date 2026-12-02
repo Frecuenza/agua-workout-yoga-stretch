@@ -55,6 +55,24 @@ class TodoService with ChangeNotifier {
     return resultado;
   }
 
+  Future<void> reorderListas(List<String> orderedNombres) async {
+    final porLista = <String, List<TodoItem>>{};
+    for (final item in _items) {
+      porLista.putIfAbsent(item.lista, () => []).add(item);
+    }
+    final reordenados = <TodoItem>[];
+    for (final nombre in orderedNombres) {
+      final grupo = porLista.remove(nombre);
+      if (grupo != null) reordenados.addAll(grupo);
+    }
+    for (final grupo in porLista.values) {
+      reordenados.addAll(grupo);
+    }
+    _items = reordenados;
+    await _guardar();
+    notifyListeners();
+  }
+
   List<TodoItem> deLista(String lista) =>
       _items.where((i) => i.lista == lista).toList();
 

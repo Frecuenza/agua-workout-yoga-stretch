@@ -56,13 +56,22 @@ class TodoListScreen extends StatelessWidget {
             );
           }
 
-          return ListView.builder(
+          return ReorderableListView.builder(
             padding: const EdgeInsets.all(16),
+            buildDefaultDragHandles: false,
             itemCount: listas.length,
+            onReorder: (oldIndex, newIndex) {
+              if (newIndex > oldIndex) newIndex -= 1;
+              final nuevoOrden = List<String>.from(listas);
+              final item = nuevoOrden.removeAt(oldIndex);
+              nuevoOrden.insert(newIndex, item);
+              todos.reorderListas(nuevoOrden);
+            },
             itemBuilder: (context, index) {
               final nombreLista = listas[index];
               final items = todos.deLista(nombreLista);
               return Card(
+                key: ValueKey('plan-$nombreLista'),
                 margin: const EdgeInsets.only(bottom: 16),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
@@ -73,6 +82,13 @@ class TodoListScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(right: 8, bottom: 4),
                         child: Row(
                           children: [
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: const Padding(
+                                padding: EdgeInsets.only(right: 8),
+                                child: Icon(Icons.drag_handle, size: 20),
+                              ),
+                            ),
                             Expanded(
                               child: Text(
                                 nombreLista,
@@ -91,7 +107,9 @@ class TodoListScreen extends StatelessWidget {
                         ),
                       ),
                       ...items.map((item) {
-                        final workout = workoutsService.getWorkout(item.workoutId);
+                        final workout = workoutsService.getWorkout(
+                          item.workoutId,
+                        );
                         if (workout == null) {
                           return const SizedBox.shrink();
                         }
@@ -150,9 +168,8 @@ class TodoListScreen extends StatelessWidget {
                                 : () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => WorkoutPlayerScreen(
-                                        workout: workout,
-                                      ),
+                                      builder: (_) =>
+                                          WorkoutPlayerScreen(workout: workout),
                                     ),
                                   ),
                           ),

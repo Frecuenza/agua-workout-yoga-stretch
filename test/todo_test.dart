@@ -89,4 +89,17 @@ void main() {
     expect(find.text('Piernas'), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
   });
+
+  test('reorderListas cambia el orden de los planes', () async {
+    SharedPreferences.setMockInitialValues({});
+    final todos = TodoService();
+    await todos.ready;
+    await todos.agregar(TodoItem(id: '1', workoutId: 'w1', lista: 'Lunes'));
+    await todos.agregar(TodoItem(id: '2', workoutId: 'w2', lista: 'Martes'));
+    await todos.agregar(TodoItem(id: '3', workoutId: 'w3', lista: 'Miércoles'));
+
+    await todos.reorderListas(['Miércoles', 'Lunes', 'Martes']);
+
+    expect(todos.listas(), ['Miércoles', 'Lunes', 'Martes']);
+  });
 }
