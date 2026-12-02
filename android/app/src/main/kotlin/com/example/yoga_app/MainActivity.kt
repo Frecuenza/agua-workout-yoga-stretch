@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
+import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -213,12 +214,15 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Wake lock parcial: mantiene la CPU activa para que los Timer de Dart y el
-     * audio sigan funcionando con la pantalla apagada, sin mantenerla encendida.
-     * No se usa timeout: se libera al salir del reproductor o al destruir la
-     * actividad.
+     * Mantiene la pantalla encendida y la CPU activa mientras hay un workout en
+     * curso. FLAG_KEEP_SCREEN_ON evita que el sistema apague o atenúe la pantalla
+     * (el botón físico de apagado del usuario sigue funcionando). El wake lock
+     * parcial mantiene los Timer/audio si la pantalla se apaga por ese motivo.
+     * No se usa timeout: se libera al pausar/salir del reproductor o al destruir
+     * la actividad.
      */
     private fun adquirirWakeLock() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (wakeLock?.isHeld == true) return
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
@@ -229,6 +233,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun liberarWakeLock() {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         wakeLock?.let { lock ->
             if (lock.isHeld) lock.release()
         }

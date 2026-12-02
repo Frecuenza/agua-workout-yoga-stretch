@@ -1,15 +1,17 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Mantiene despierta la CPU mientras hay un workout en curso, sin impedir que
-/// la pantalla se apague. En Android se implementa con un wake lock parcial a
-/// través de un canal nativo; en el resto de las plataformas no hace nada.
+/// Mantiene la pantalla encendida y la CPU activa mientras hay un workout en
+/// curso. En Android usa FLAG_KEEP_SCREEN_ON más un wake lock parcial (por si
+/// el usuario apaga la pantalla con el botón físico) a través de un canal
+/// nativo; en el resto de las plataformas no hace nada.
 abstract class WakeLockService {
   Future<void> adquirir();
   Future<void> liberar();
 }
 
-/// Implementación Android mediante `PowerManager.PARTIAL_WAKE_LOCK`.
+/// Implementación Android mediante FLAG_KEEP_SCREEN_ON +
+/// `PowerManager.PARTIAL_WAKE_LOCK`.
 ///
 /// El canal se registra en `MainActivity.kt`. Se captura
 /// [MissingPluginException] para que la misma build funcione en web o en
