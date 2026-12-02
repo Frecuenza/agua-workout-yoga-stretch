@@ -54,9 +54,14 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
     required String localeId,
     Duration pauseFor = const Duration(milliseconds: 800),
   }) async {
+    // Ojo: en speech_to_text 7.x `listen()` devuelve `void`; el resultado de
+    // inicio no se puede leer como bool. Si falla lanza una excepción, que el
+    // servicio captura y reintenta. Antes se comprobaba el valor de retorno y
+    // eso hacía que cada escucha se tratara como fallida, generando reinicios
+    // encimados y una detección intermitente.
     // Sin `listenFor`: la sesión termina por silencio/error, nunca a mitad de
     // una frase por un temporizador fijo.
-    final escuchando = await _speech.listen(
+    await _speech.listen(
       onResult: (resultado) =>
           onResultado(resultado.recognizedWords, resultado.finalResult),
       listenOptions: SpeechListenOptions(
@@ -75,9 +80,6 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
         ],
       ),
     );
-    if (!escuchando) {
-      throw StateError('El reconocedor no pudo iniciar la escucha');
-    }
   }
 
   @override
