@@ -76,7 +76,22 @@ class WorkoutService with ChangeNotifier {
     _progresos.remove(id);
     await _save();
     await _guardarProgresos();
+    await _eliminarTodosDeWorkout(id);
     notifyListeners();
+  }
+
+  Future<void> _eliminarTodosDeWorkout(String workoutId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = prefs.getString('workout_todos');
+    if (data == null) return;
+    try {
+      final list = (jsonDecode(data) as List).cast<Map<String, dynamic>>();
+      final filtrados = list
+          .where((item) => item['workoutId'] != workoutId)
+          .toList();
+      if (filtrados.length == list.length) return;
+      await prefs.setString('workout_todos', jsonEncode(filtrados));
+    } catch (_) {}
   }
 
   /// Progreso sin terminar de un workout, o null si no hay uno válido.
