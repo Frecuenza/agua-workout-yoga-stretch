@@ -272,26 +272,20 @@ defecto):
 - **«play»** (o *start* / *resume*) → **reanuda** el entrenamiento.
 
 También funcionan frases cortas como *«stop workout»* o *«ok play»*, y palabras
-sueltas en español (*«para»*, *«reanuda»*, *«detente»*, *«continuar»*). Se
-aceptan variantes que el reconocedor suele devolver por el acento (*«estop»*,
-*«estap»*, *«plei»*, *«plai»*, *«pley»*). El reconocedor usa **inglés
+sueltas en español (*«para»*, *«reanuda»*). El reconocedor usa **inglés
 (`en-US`)** porque las órdenes principales son palabras en inglés: con el
 idioma español del dispositivo las transcribía mal. Se aceptan resultados
 parciales para reaccionar sin esperar a que termine la frase.
 
-Ajustes de fiabilidad: el silencio se cierra a los **800 ms** (antes 4 s) y,
-apenas se reconoce una orden, la sesión se corta y se reinicia **en ~120 ms**
-(antes se esperaba a que el plugin avisara el final de la sesión, lo que dejaba
-una ventana muerta de varios segundos: por eso a veces «play» después de «stop»
-no se detectaba). Una vigilancia reinicia la sesión si queda colgada sin
-respuesta. Los errores se reintentan en 500 ms, y los `busy` en 250 ms para no
-perder la orden siguiente. Ese pitido es del reconocimiento del sistema (no de
-los sonidos del workout): mientras la escucha está activa se silencian
-temporalmente los streams que puede usar (`SYSTEM`, `NOTIFICATION`, `RING` y
-`DTMF`) y se restauran al salir o terminar el workout. `STREAM_MUSIC` nunca se
-toca: es donde suenan los pitidos y la voz del entrenamiento. El único pitido al
-usar comandos es una **confirmación corta y deliberada** que suena solo si la
-orden pausó o reanudó de verdad.
+La escucha se reinicia **en ~250 ms** después de cada silencio o error, sin
+cortar la sesión cuando se reconoce una orden: cualquier hueco hacía que se
+perdiera la palabra dicha justo en ese momento. Ese pitido es del reconocimiento
+del sistema (no de los sonidos del workout): mientras la escucha está activa se
+se silencian temporalmente los streams que puede usar (`SYSTEM`,
+`NOTIFICATION`, `RING` y `DTMF`) y se restauran al salir o
+terminar el workout. `STREAM_MUSIC` nunca se toca: es donde suenan los pitidos y
+la voz del entrenamiento. El único pitido al usar comandos es una **confirmación
+corta y deliberada** que suena solo si la orden pausó o reanudó de verdad.
 
 Los comandos **también funcionan con la pantalla bloqueada**. El servicio en
 primer plano del reproductor declara el tipo `microphone` además de
