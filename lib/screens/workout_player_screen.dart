@@ -89,6 +89,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   /// hacia abajo para dejar solo la imagen. Se restaura deslizando hacia arriba.
   bool _panelOculto = false;
 
+  late final TextEditingController _referenciaController;
+  bool _editandoReferencia = false;
+
   /// Solo se oculta al arrastrar hacia abajo desde la "rayita" superior del
   /// panel; arrastrar desde la imagen no esconde el panel por accidente.
   /// Se mide el recorrido del dedo, no la velocidad final.
@@ -269,6 +272,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     WidgetsBinding.instance.addObserver(this);
     _tts = context.read<TtsService>();
     _workoutService = context.read<WorkoutService>();
+    _referenciaController = TextEditingController(
+      text: widget.workout.descripcion ?? '',
+    );
+    _editandoReferencia = _referenciaController.text.trim().isEmpty;
     _beeps = widget.beeps ?? BeepService();
     _wakeLock = widget.wakeLock ?? _wakeLockDelContexto();
     _media = widget.mediaControls ?? _mediaDelContexto();
@@ -319,6 +326,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _beeps.dispose();
     _mediaSub?.cancel();
     _vozSub?.cancel();
+    _referenciaController.dispose();
     _detenerMedia();
     unawaited(_wakeLock.liberar());
     super.dispose();
@@ -638,6 +646,30 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     if (r.duracion > 0) return restante < r.duracion;
     if (r.repeticiones > 0) return restante < _intervaloRepeticiones;
     return false;
+  }
+
+  Future<void> _guardarReferencia() async {
+    final texto = _referenciaController.text.trim();
+    final actual = _workoutService.workouts
+        .where((w) => w.id == widget.workout.id)
+        .map((w) => w.descripcion?.trim() ?? '')
+        .firstOrNull;
+    final actualTexto = actual ?? widget.workout.descripcion?.trim() ?? '';
+    if (texto == actualTexto) {
+      if (_editandoReferencia && mounted) {
+        setState(() => _editandoReferencia = false);
+      }
+      return;
+    }
+    final base =
+        _workoutService.workouts
+            .where((w) => w.id == widget.workout.id)
+            .firstOrNull ??
+        widget.workout;
+    await _workoutService.updateWorkout(
+      base.copyWith(descripcion: texto.isEmpty ? null : texto),
+    );
+    if (mounted) setState(() => _editandoReferencia = false);
   }
 
   Future<void> _guardarProgreso() async {
@@ -1139,7 +1171,11 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     return PopScope(
       canPop: _rutinas.isEmpty || _terminado || !_inicioConfirmado,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _confirmarSalida();
+        if (didPop) {
+          if (_terminado) unawaited(_guardarReferencia());
+          return;
+        }
+        _confirmarSalida();
       },
       child: _construir(),
     );
@@ -1182,70 +1218,167 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     }
 
     if (_terminado) {
+      final referenciaVacia = _referenciaController.text.trim().isEmpty;
       return Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.check_circle,
-                    size: 120,
-                    color: Color(0xFF6B8E5A),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                const SizedBox(height: 24),
+                const Icon(
+                  Icons.check_circle,
+                  size: 96,
+                  color: Color(0xFF6B8E5A),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  '¡Workout completado!',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    '¡Workout completado!',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.workout.nombre,
+                  style: const TextStyle(color: Colors.white70, fontSize: 18),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 28),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white24),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.workout.nombre,
-                    style: const TextStyle(color: Colors.white70, fontSize: 18),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 40),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: _comenzarDesdeCero,
-                        icon: const Icon(Icons.replay),
-                        label: const Text('Repetir'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white54),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 14,
+                      Row(
+                        children: [
+                          const Text(
+                            'Referencia',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Spacer(),
+                          if (_editandoReferencia)
+                            IconButton(
+                              onPressed: _guardarReferencia,
+                              icon: const Icon(Icons.check, size: 20),
+                              tooltip: 'Guardar',
+                              color: const Color(0xFF6B8E5A),
+                            )
+                          else
+                            TextButton.icon(
+                              onPressed: () =>
+                                  setState(() => _editandoReferencia = true),
+                              icon: const Icon(
+                                Icons.edit,
+                                size: 16,
+                                color: Colors.white70,
+                              ),
+                              label: const Text(
+                                'Editar',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (_editandoReferencia)
+                        TextField(
+                          controller: _referenciaController,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            hintText: 'Notas, ajustes o referencias para la próxima sesión...',
+                            hintStyle: TextStyle(color: Colors.white38),
+                          ),
+                          maxLines: null,
+                          minLines: 3,
+                        )
+                      else
+                        GestureDetector(
+                          onTap: () =>
+                              setState(() => _editandoReferencia = true),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: referenciaVacia
+                                ? const Text(
+                                    'Sin referencia. Toca para agregar notas de la sesión.',
+                                    style: TextStyle(color: Colors.white54),
+                                  )
+                                : MarkdownBody(
+                                    data: _referenciaController.text,
+                                    styleSheet: MarkdownStyleSheet(
+                                      p: const TextStyle(color: Colors.white),
+                                      strong: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      em: const TextStyle(color: Colors.white),
+                                      h1: const TextStyle(color: Colors.white),
+                                      h2: const TextStyle(color: Colors.white),
+                                      h3: const TextStyle(color: Colors.white),
+                                      listBullet: const TextStyle(
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                  ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 16),
-                      FilledButton.icon(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                        label: const Text('Salir'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF6B8E5A),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 14,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 32),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        _guardarReferencia();
+                        _comenzarDesdeCero();
+                      },
+                      icon: const Icon(Icons.replay),
+                      label: const Text('Repetir'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white54),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    FilledButton.icon(
+                      onPressed: () {
+                        _guardarReferencia();
+                        Navigator.pop(context);
+                      },
+                      icon: const Icon(Icons.close),
+                      label: const Text('Salir'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF6B8E5A),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

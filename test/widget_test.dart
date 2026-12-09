@@ -53,7 +53,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Velocidad de la voz'), 100);
     expect(find.text('Velocidad de la voz'), findsOneWidget);
     expect(
-      find.text('0.9× (preparación, descansos e instrucciones)'),
+      find.text('0.7× (preparación, descansos e instrucciones)'),
       findsOneWidget,
     );
   });

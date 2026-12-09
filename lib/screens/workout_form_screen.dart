@@ -314,7 +314,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                     Row(
                       children: [
                         Text(
-                          'Descripción',
+                          'Referencia',
                           style: TextStyle(
                             fontSize: 16,
                             color: ColoresTema.acento(context),
@@ -359,13 +359,13 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                                 controller: _descripcionController,
                                 decoration: const InputDecoration(
                                   border: InputBorder.none,
-                                  hintText: 'Escribe en Markdown...',
+                                  hintText: 'Notas, ajustes o referencias para este workout...',
                                 ),
                                 maxLines: null,
                               )
                             : (_descripcionController.text.trim().isEmpty
                                   ? Text(
-                                      'Sin descripción. Toca para agregar Markdown.',
+                                      'Sin referencia. Toca para agregar notas.',
                                       style: TextStyle(
                                         color: ColoresTema.textoSecundario(
                                           context,
