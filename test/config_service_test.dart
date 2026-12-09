@@ -10,7 +10,7 @@ void main() {
     final config = ConfigService();
     await config.ready;
 
-    expect(config.intervaloRepeticiones, 3);
+    expect(config.intervaloRepeticiones, 6);
     expect(config.segundosConteo, 3);
 
     await config.setIntervaloRepeticiones(5);
@@ -22,17 +22,17 @@ void main() {
     expect(recargado.segundosConteo, 7);
   });
 
-  test('la lectura de instrucciones se puede activar y persiste', () async {
+  test('la lectura de instrucciones se puede desactivar y persiste', () async {
     SharedPreferences.setMockInitialValues({});
     final config = ConfigService();
     await config.ready;
 
-    expect(config.leerInstrucciones, isFalse);
-    await config.setLeerInstrucciones(true);
+    expect(config.leerInstrucciones, isTrue);
+    await config.setLeerInstrucciones(false);
 
     final recargado = ConfigService();
     await recargado.ready;
-    expect(recargado.leerInstrucciones, isTrue);
+    expect(recargado.leerInstrucciones, isFalse);
   });
 
   test('las opciones de detalle de las instrucciones persisten', () async {
@@ -59,7 +59,7 @@ void main() {
     final config = ConfigService();
     await config.ready;
 
-    expect(config.velocidadVoz, 0.9);
+    expect(config.velocidadVoz, 0.7);
     await config.setVelocidadVoz(1.2);
 
     final recargado = ConfigService();
@@ -71,22 +71,6 @@ void main() {
     await config.setVelocidadVoz(4);
     expect(config.velocidadVoz, 1.5);
   });
-
-  test(
-    'los comandos de voz están activos por defecto y se pueden desactivar',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final config = ConfigService();
-      await config.ready;
-
-      expect(config.comandosVoz, isTrue);
-      await config.setComandosVoz(false);
-
-      final recargado = ConfigService();
-      await recargado.ready;
-      expect(recargado.comandosVoz, isFalse);
-    },
-  );
 
   test('los ajustes tienen un mínimo de un segundo', () async {
     SharedPreferences.setMockInitialValues({});

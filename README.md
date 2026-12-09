@@ -25,13 +25,13 @@ Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agrupa
   - Una rutina sin instrucciones se ejecuta según su único valor: si es de **duración**, hace cuenta regresiva; si es de **repeticiones**, avanza una repetición por intervalo.
   - Con **instrucciones**, se muestra solo el **título y el paso actual** (sin descripción). Los pasos avanzan uno por uno. Las instrucciones **no** aparecen en preparación ni en descansos.
   - En los pasos o rutinas de **tiempo**, al quedar **N segundos** (configurable, 3 por defecto) aparece un contador grande y **suena un tono sutil en cada segundo** (3, 2 y 1 con el valor por defecto). En **0** suena el **aviso claro** (el tono que antes marcaba 3 y 2), más fuerte y distinto del conteo. Al terminar **todo el workout** suena un **gong/cuenco tibetano agudo y metálico, más fuerte y prolongado** (tres golpes decrecientes como campanada y cola larga) que marca la meta, distinto de los pitidos de cada paso o repetición.
-  - En los pasos o rutinas por **repeticiones**, el conteo baja desde **M segundos** (configurable, 3 por defecto) y **suena al terminar en 0**, sumando una repetición; luego vuelve a M y repite. Así, la **primera** repetición también suena (al llegar a 0, no al inicio) y el "Intervalo de repeticiones" funciona igual con 3, 5 o cualquier valor. La última repetición usa directamente el **pitido final**, sin solapar dos sonidos. El aviso de "**Segundos de conteo**" **no se usa acá**: solo aplica a duración, preparación y descansos.
+  - En los pasos o rutinas por **repeticiones**, el conteo baja desde **M segundos** (configurable, 6 por defecto) y **suena al terminar en 0**, sumando una repetición; luego vuelve a M y repite. Así, la **primera** repetición también suena (al llegar a 0, no al inicio) y el "Intervalo de repeticiones" funciona igual con 3, 5 o cualquier valor. La última repetición usa directamente el **pitido final**, sin solapar dos sonidos. El aviso de "**Segundos de conteo**" **no se usa acá**: solo aplica a duración, preparación y descansos.
   - **Modo imagen**: deslizá hacia **abajo** desde la **rayita** superior del panel (la manija gris centrada) para ocultarlo todo y dejar solo la foto a pantalla completa. Deslizar desde la imagen **ya no oculta** el panel, para evitar que se esconda sin querer; el gesto necesita un recorrido mínimo de 48 px. Para volver, deslizá hacia **arriba** sobre la imagen, tocala o tocá la flecha ↑ que aparece abajo. El cronómetro sigue visible.
-- **Descanso entre rutinas**: se configura globalmente en "Config." (por defecto 30 segundos). La **primera vez** que se da ▶ aparece un diálogo para ajustarlo; las siguientes veces el workout arranca directo con el valor guardado. Durante la reproducción se puede cambiar con **Modificar**. El valor elegido se guarda **por workout**. Al arrancar se muestra primero una pantalla de **Preparación** con la imagen, el nombre y la descripción del primer ejercicio. Entre rutinas se muestra la misma pantalla de descanso con la **imagen, el nombre y la descripción Markdown de la siguiente rutina**, cuenta regresiva y opción de saltarlo. Tanto la **Preparación** como los **Descansos** se pueden **pausar** con **Pausar / Reanudar**: el conteo se congela y sigue desde el tiempo restante.
+- **Descanso entre rutinas**: se configura globalmente en "Config." (por defecto 15 segundos). La **primera vez** que se da ▶ aparece un diálogo para ajustarlo; las siguientes veces el workout arranca directo con el valor guardado. Durante la reproducción se puede cambiar con **Modificar**. El valor elegido se guarda **por workout**. Al arrancar se muestra primero una pantalla de **Preparación** con la imagen, el nombre y la descripción del primer ejercicio. Entre rutinas se muestra la misma pantalla de descanso con la **imagen, el nombre y la descripción Markdown de la siguiente rutina**, cuenta regresiva y opción de saltarlo. Tanto la **Preparación** como los **Descansos** se pueden **pausar** con **Pausar / Reanudar**: el conteo se congela y sigue desde el tiempo restante.
 - **Salir y continuar después**: en cualquier momento se puede salir con el ícono ✕ (o el botón atrás del dispositivo); se pide confirmación y, si el workout ya había avanzado, se guarda el progreso (paso, repeticiones, tiempo restante y si estaba pausado). Al volver a abrir ese workout aparece la opción de **"Reiniciar el workout"** o **"Continuar donde se quedó anteriormente"**. El progreso se descarta al completar o al reiniciar, y también se guarda si la app pasa a segundo plano.
 - **Importación masiva por CSV**: desde "Config." → "Importar rutinas (CSV)". Importa **solo rutinas** y las vincula a workouts por nombre (si el workout no existe, se crea). Detecta duplicados por nombre y permite **omitir** o **actualizar** las rutinas existentes. Ver [formato](#importación-csv).
-- **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. En "Config." → "Lectura en voz alta" se elige qué se lee: **ninguno**, **solo título**, **solo descripción** o **título y descripción** (los marcadores Markdown se ignoran). Si activás **"Leer instrucciones"** en Config., al iniciar cada paso se lee su **texto**; En "Config." → "Detalle de las instrucciones" podés elegir que también diga la **cantidad de repeticiones** (por ejemplo: "Inhala, 10 repeticiones") y/o la **duración en segundos** de los pasos por tiempo (por ejemplo: "Inhala, 30 segundos"), o dejar ambos apagados para oír solo el texto. Por defecto se leen las repeticiones y **no** los segundos. Al **primer paso de cada rutina con instrucciones** se le antepone **"Inicio"** («Inicio. Inhala»); el resto de los pasos de esa misma rutina se leen sin esa palabra y se vuelve a decir al pasar a otra rutina. El **conteo recién arranca cuando termina la lectura** (se muestra "Escuchando…"). Es un ajuste independiente y usa el mismo idioma del dispositivo; sin él, durante el ejercicio no se lee nada. En "Config." → "Velocidad de la voz" se regula la velocidad (0.5× a 1.5×, **0.9× por defecto** para compensar que la voz del sistema suele sonar rápida; 1.0× es la velocidad normal). El cambio se aplica de inmediato a todas las lecturas y se guarda entre sesiones.
-- **Ajustes de ejecución** en "Config." (mínimo 1 segundo, 3 por defecto ambos):
+- **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. En "Config." → "Lectura en voz alta" se elige qué se lee: **ninguno**, **solo título**, **solo descripción** o **título y descripción** (los marcadores Markdown se ignoran). Si activás **"Leer instrucciones"** en Config., al iniciar cada paso se lee su **texto**; En "Config." → "Detalle de las instrucciones" podés elegir que también diga la **cantidad de repeticiones** (por ejemplo: "Inhala, 10 repeticiones") y/o la **duración en segundos** de los pasos por tiempo (por ejemplo: "Inhala, 30 segundos"), o dejar ambos apagados para oír solo el texto. Por defecto se leen las repeticiones y **no** los segundos. Al **primer paso de cada rutina con instrucciones** se le antepone **"Inicio"** («Inicio. Inhala»); el resto de los pasos de esa misma rutina se leen sin esa palabra y se vuelve a decir al pasar a otra rutina. El **conteo recién arranca cuando termina la lectura** (se muestra "Escuchando…"). Es un ajuste independiente y usa el mismo idioma del dispositivo; sin él, durante el ejercicio no se lee nada. En "Config." → "Velocidad de la voz" se regula la velocidad (0.5× a 1.5×, **0.7× por defecto**; 1.0× es la velocidad normal). El cambio se aplica de inmediato a todas las lecturas y se guarda entre sesiones.
+- **Ajustes de ejecución** en "Config." (mínimo 1 segundo): **Intervalo de repeticiones** 6 por defecto y **Segundos de conteo** 3 por defecto.
   - **Intervalo de repeticiones**: segundos entre repeticiones; aplica a instrucciones por repeticiones y a rutinas configuradas por repeticiones.
   - **Segundos de conteo**: cuántos segundos antes del final aparece el contador grande y suena un tono **sutil en cada segundo**; aplica a instrucciones de tiempo, rutinas con duración y también a la **Preparación** y a los **Descansos** (en 0 suena el aviso claro). **No aplica a rutinas por repeticiones**, que tienen su propio pitido de repetición.
 - **Modo noche**: se activa desde la pestaña "Config." y se guarda la preferencia.
@@ -207,14 +207,14 @@ Los datos se guardan localmente como JSON en `shared_preferences`:
 | `workout_rutinas` | Lista de rutinas |
 | `workout_workouts` | Lista de workouts |
 | `modo_noche` | Preferencia de tema oscuro (`bool`) |
-| `descanso_global_segundos` | Descanso por defecto entre rutinas (`int`, 30 por defecto) |
-| `intervalo_repeticiones_segundos` | Segundos entre repeticiones; aplica a instrucciones y rutinas por repeticiones (`int`, 3 por defecto) |
+| `descanso_global_segundos` | Descanso por defecto entre rutinas (`int`, 15 por defecto) |
+| `intervalo_repeticiones_segundos` | Segundos entre repeticiones; aplica a instrucciones y rutinas por repeticiones (`int`, 6 por defecto) |
 | `segundos_conteo_aviso` | Segundos antes del final para el contador grande y el aviso sutil, que suena en cada segundo (en 0 suena el tono claro); aplica a instrucciones de tiempo, rutinas con duración, preparación y descansos (no a repeticiones; `int`, 3 por defecto) |
-| `leer_instrucciones` | Lee el texto de cada paso al iniciarlo; antepone «Inicio» solo al primer paso de cada rutina (`bool`, `false` por defecto) |
+| `leer_instrucciones` | Lee el texto de cada paso al iniciarlo; antepone «Inicio» solo al primer paso de cada rutina (`bool`, `true` por defecto) |
 | `leer_repeticiones_instrucciones` | Además del texto, dice la cantidad en pasos por repeticiones (`bool`, `true` por defecto) |
 | `leer_segundos_instrucciones` | Además del texto, dice la duración en pasos por tiempo (`bool`, `false` por defecto) |
 | `lectura_voz` | Qué se lee: `ninguno`, `titulo`, `descripcion` o `ambos` (`titulo` por defecto; migra el antiguo `leer_descripcion_voz`) |
-| `velocidad_voz` | Velocidad de la síntesis de voz (`double`, 0.9 por defecto, rango 0.5–1.5; 1.0 es normal) |
+| `velocidad_voz` | Velocidad de la síntesis de voz (`double`, 0.7 por defecto, rango 0.5–1.5; 1.0 es normal) |
 
 El descanso de cada workout se guarda dentro del JSON de `workout_workouts`, en el campo `descansoSegundos`.
 
@@ -262,41 +262,6 @@ cierra la sesión. No hace falta permiso de micrófono: es el Assistant quien
 interpreta la frase y envía la acción multimedia a la app. Las órdenes solo funcionan con la
 notificación activa (permiso `POST_NOTIFICATIONS` concedido).
 
-### Comandos de voz dentro de la app
-
-Además de Google Assistant, el reproductor escucha el micrófono mientras el
-workout está abierto (opción **Comandos de voz** en Configuración, activada por
-defecto):
-
-- **«stop»** (o *pause*) → **pausa** el workout y conserva el avance.
-- **«play»** (o *start* / *resume*) → **reanuda** el entrenamiento.
-
-También funcionan frases cortas como *«stop workout»* o *«ok play»*, y palabras
-sueltas en español (*«para»*, *«reanuda»*). El reconocedor usa **inglés
-(`en-US`)** porque las órdenes principales son palabras en inglés: con el
-idioma español del dispositivo las transcribía mal. Se aceptan resultados
-parciales para reaccionar sin esperar a que termine la frase.
-
-La escucha se reinicia **en ~250 ms** después de cada silencio o error, sin
-cortar la sesión cuando se reconoce una orden: cualquier hueco hacía que se
-perdiera la palabra dicha justo en ese momento. Ese pitido es del reconocimiento
-del sistema (no de los sonidos del workout): mientras la escucha está activa se
-se silencian temporalmente los streams que puede usar (`SYSTEM`,
-`NOTIFICATION`, `RING` y `DTMF`) y se restauran al salir o
-terminar el workout. `STREAM_MUSIC` nunca se toca: es donde suenan los pitidos y
-la voz del entrenamiento. El único pitido al usar comandos es una **confirmación
-corta y deliberada** que suena solo si la orden pausó o reanudó de verdad.
-
-Los comandos **también funcionan con la pantalla bloqueada**. El servicio en
-primer plano del reproductor declara el tipo `microphone` además de
-`mediaPlayback`, y el wake lock mantiene la cuenta activa; por eso se puede decir
-*«stop»*/*«play»* con el teléfono bloqueado y el reproductor sigue visible en la
-pantalla de bloqueo con **Anterior / Pausar-Reanudar / Siguiente** (tocar el
-reproductor abre la app). La escucha se detiene al salir, al terminar el workout
-o al desactivar la opción. La primera vez se pide `RECORD_AUDIO` en runtime; si
-se rechaza, el workout sigue funcionando con los botones y con Google Assistant.
-En Web no se usa el micrófono.
-
 Android 13+ exige permiso para mostrar notificaciones: la primera vez que se
 inicia un workout se pide `POST_NOTIFICATIONS`. Si se rechaza, el entrenamiento
 sigue funcionando (incluido el wake lock), pero no habrá controles en la pantalla
@@ -311,8 +276,6 @@ Permisos declarados en `android/app/src/main/AndroidManifest.xml`:
 | `android.permission.POST_NOTIFICATIONS` | Mostrar la notificación con los controles (se pide en runtime en Android 13+). |
 | `android.permission.FOREGROUND_SERVICE` | Ejecutar el servicio del reproductor. |
 | `android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Tipo de foreground service para el reproductor en Android 14+. |
-| `android.permission.FOREGROUND_SERVICE_MICROPHONE` | Permite seguir reconociendo la voz desde el foreground service con la pantalla bloqueada (Android 14+). |
-| `android.permission.RECORD_AUDIO` | Comandos de voz «stop»/«play» dentro de la app (se pide en runtime; se puede desactivar en Configuración). |
 
 **No se declaran permisos de almacenamiento** (`READ_EXTERNAL_STORAGE`,
 `WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`). La importación de CSV usa
