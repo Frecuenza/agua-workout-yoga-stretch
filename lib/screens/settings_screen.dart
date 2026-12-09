@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../services/theme_service.dart';
+import '../app_info.dart';
+
+import '../services/app_config_service.dart';
 import '../services/config_service.dart';
+import '../services/theme_service.dart';
+import '../services/update_service.dart';
+import 'about_screen.dart';
 import 'import_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -276,6 +282,69 @@ class SettingsScreen extends StatelessWidget {
     Navigator.pop(context);
   }
 
+  Future<void> _buscarActualizacion(BuildContext context) async {
+    final config = context.read<AppConfigService>();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Buscando actualización...')),
+    );
+    final service = UpdateService();
+    final info = await service.check(manifestUrl: config.updateManifestUrl);
+    service.dispose();
+    messenger.hideCurrentSnackBar();
+    if (!context.mounted) return;
+    if (info == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No hay actualizaciones disponibles.')),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Actualización disponible: ${info.versionName}'),
+        content: SelectableText(
+          'Versión actual: ${AppInfo.versionName} (${AppInfo.versionCode})\n'
+          'Nueva versión: ${info.versionName} (${info.versionCode})\n\n'
+          '${info.notes.isEmpty ? 'Sin notas.' : info.notes}'
+          '${info.sha256.isEmpty ? '' : '\n\nSHA-256 APK: ${info.sha256}'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Después'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await _abrirUrl(context, info.apkUrl);
+            },
+            child: const Text('Descargar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _channel = MethodChannel('com.example.yoga_app/app');
+
+  Future<void> _abrirUrl(BuildContext context, String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('URL de descarga no válida.')),
+      );
+      return;
+    }
+    try {
+      final ok = await _channel.invokeMethod<bool>('openUrl', {'url': url});
+      if (ok == true) return;
+    } catch (_) {}
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('No se pudo abrir: $url')));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -392,20 +461,6 @@ class SettingsScreen extends StatelessWidget {
               );
             },
           ),
-          Consumer<ConfigService>(
-            builder: (context, config, _) {
-              return SwitchListTile(
-                secondary: const Icon(Icons.mic),
-                title: const Text('Comandos de voz'),
-                subtitle: const Text(
-                  'Decí «stop» para pausar y «play» para reanudar '
-                  '(usa el micrófono durante el workout)',
-                ),
-                value: config.comandosVoz,
-                onChanged: (value) => config.setComandosVoz(value),
-              );
-            },
-          ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.upload_file),
@@ -418,7 +473,23 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const Divider(),
-          // Espacio para futuras configuraciones
+          ListTile(
+            leading: const Icon(Icons.system_update),
+            title: const Text('Buscar actualización'),
+            subtitle: const Text('Comprueba si hay una versión nueva'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _buscarActualizacion(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('Acerca de'),
+            subtitle: const Text('Versión, web, privacidad y licencias'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AboutScreen()),
+            ),
+          ),
         ],
       ),
     );

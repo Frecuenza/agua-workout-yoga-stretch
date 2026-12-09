@@ -1,0 +1,7 @@
+{
+  "versionCode": 2,
+  "versionName": "1.0.1",
+  "apkUrl": "https://tu-dominio.example/downloads/workout-app-1.0.1.apk",
+  "sha256": "PEGA_AQUI_EL_SHA256_DEL_APK_RELEASE",
+  "notes": "- Mejoras y correcciones."
+}

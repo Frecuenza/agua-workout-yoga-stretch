@@ -13,3 +13,11 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Local signing secrets/keys (never commit).
+/key.properties
+/key.properties.*
+/keystore/
+**/*.jks
+**/*.keystore
+**/*.pem

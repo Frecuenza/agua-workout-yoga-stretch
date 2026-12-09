@@ -115,20 +115,16 @@ class WorkoutPlayerService : Service() {
 
     /**
      * Android 14+ exige declarar el tipo en la propia llamada a startForeground.
-     * Se piden a la vez `mediaPlayback` (reproductor) y `microphone` (comandos
-     * de voz con la pantalla bloqueada).
      */
     private fun iniciarPrimerPlano() {
         val notificacion = construirNotificacion()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val tipos = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            try {
-                ServiceCompat.startForeground(this, NOTIFICATION_ID, notificacion, tipos)
-            } catch (_: SecurityException) {
-                // Si el micrófono aún no fue concedido, al menos queda el reproductor.
-                startForeground(NOTIFICATION_ID, notificacion)
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notificacion,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
         } else {
             startForeground(NOTIFICATION_ID, notificacion)
         }
