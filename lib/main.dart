@@ -18,36 +18,44 @@ import 'screens/home_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   final config = ConfigService();
-  await config.ready;
   final appConfig = AppConfigService();
-  await appConfig.ready;
-  final tts = TtsService(config: config);
-  await tts.initialize();
-  final media = MediaControlsService();
-
-  // Esperar la carga local antes de mostrar la UI evita que una lectura lenta
-  // de shared_preferences pise datos creados/importados justo al arrancar.
   final rutinas = RutinaService();
-  await rutinas.ready;
   final workouts = WorkoutService();
-  await workouts.ready;
   final estadisticas = EstadisticasService();
-  await estadisticas.ready;
   final todos = TodoService();
-  await todos.ready;
-
-  // Descarga de fondo las fotos ya conocidas y las que se agreguen después
-  // (por ejemplo al importar CSV), para poder verlas también sin conexión.
+  final media = MediaControlsService();
   final imageCache = ImageCacheService();
+
+  // Cargar configuración y datos en paralelo para reducir el tiempo hasta el
+  // primer frame, pero esperando la carga local antes de mostrar la UI para
+  // evitar que una lectura lenta pise datos recién creados/importados.
+  await Future.wait<void>([
+    config.ready,
+    appConfig.ready,
+    rutinas.ready,
+    workouts.ready,
+    estadisticas.ready,
+    todos.ready,
+  ]);
+
+  final tts = TtsService(config: config);
+  // La inicialización de TTS puede tardar en algunos dispositivos; se hace en
+  // segundo plano para no bloquear el arranque.
+  unawaited(tts.initialize());
+
   void precargarImagenes() {
     unawaited(
       imageCache.precargar(rutinas.rutinas.map((r) => r.fotoPath ?? '')),
     );
   }
 
-  precargarImagenes();
   rutinas.addListener(precargarImagenes);
+  // Diferir la precarga para no competir con el render inicial.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    precargarImagenes();
+  });
 
   runApp(
     MultiProvider(
