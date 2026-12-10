@@ -3,50 +3,59 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'services/estadisticas_service.dart';
-import 'services/rutina_service.dart';
-import 'services/todo_service.dart';
-import 'services/workout_service.dart';
-import 'services/theme_service.dart';
+import 'services/app_config_service.dart';
 import 'services/config_service.dart';
+import 'services/estadisticas_service.dart';
+import 'services/image_cache_service.dart';
+import 'services/media_controls_service.dart';
+import 'services/rutina_service.dart';
+import 'services/theme_service.dart';
+import 'services/todo_service.dart';
 import 'services/tts_service.dart';
 import 'services/wake_lock_service.dart';
-import 'services/media_controls_service.dart';
-import 'services/voice_command_service.dart';
-import 'services/image_cache_service.dart';
+import 'services/workout_service.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   final config = ConfigService();
-  await config.ready;
-  final tts = TtsService(config: config);
-  await tts.initialize();
-  final media = MediaControlsService();
-  final voz = VoiceCommandService();
-
-  // Esperar la carga local antes de mostrar la UI evita que una lectura lenta
-  // de shared_preferences pise datos creados/importados justo al arrancar.
+  final appConfig = AppConfigService();
   final rutinas = RutinaService();
-  await rutinas.ready;
   final workouts = WorkoutService();
-  await workouts.ready;
   final estadisticas = EstadisticasService();
-  await estadisticas.ready;
   final todos = TodoService();
-  await todos.ready;
-
-  // Descarga de fondo las fotos ya conocidas y las que se agreguen después
-  // (por ejemplo al importar CSV), para poder verlas también sin conexión.
+  final media = MediaControlsService();
   final imageCache = ImageCacheService();
+
+  // Cargar configuración y datos en paralelo para reducir el tiempo hasta el
+  // primer frame, pero esperando la carga local antes de mostrar la UI para
+  // evitar que una lectura lenta pise datos recién creados/importados.
+  await Future.wait<void>([
+    config.ready,
+    appConfig.ready,
+    rutinas.ready,
+    workouts.ready,
+    estadisticas.ready,
+    todos.ready,
+  ]);
+
+  final tts = TtsService(config: config);
+  // La inicialización de TTS puede tardar en algunos dispositivos; se hace en
+  // segundo plano para no bloquear el arranque.
+  unawaited(tts.initialize());
+
   void precargarImagenes() {
     unawaited(
       imageCache.precargar(rutinas.rutinas.map((r) => r.fotoPath ?? '')),
     );
   }
 
-  precargarImagenes();
   rutinas.addListener(precargarImagenes);
+  // Diferir la precarga para no competir con el render inicial.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    precargarImagenes();
+  });
 
   runApp(
     MultiProvider(
@@ -57,10 +66,10 @@ void main() async {
         ChangeNotifierProvider.value(value: todos),
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider.value(value: config),
+        ChangeNotifierProvider.value(value: appConfig),
         Provider<TtsService>.value(value: tts),
         Provider<WakeLockService>.value(value: MethodChannelWakeLockService()),
         Provider<MediaControlsService>.value(value: media),
-        Provider<VoiceCommandService>.value(value: voz),
         Provider<ImageCacheService>.value(value: imageCache),
       ],
       child: const MyApp(),
@@ -75,7 +84,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final modoNoche = context.watch<ThemeService>().modoNoche;
     return MaterialApp(
-      title: 'Workout App',
+      title: 'Frecuenza Workout',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6B8E5A)),
         useMaterial3: true,

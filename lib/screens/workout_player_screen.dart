@@ -17,7 +17,6 @@ import '../services/config_service.dart';
 import '../services/tts_service.dart';
 import '../services/wake_lock_service.dart';
 import '../services/media_controls_service.dart';
-import '../services/voice_command_service.dart';
 import '../utils/duracion_workout.dart';
 import '../widgets/imagen_remota.dart';
 
@@ -39,16 +38,12 @@ class WorkoutPlayerScreen extends StatefulWidget {
   /// Inyectable en tests para verificar los controles de la pantalla bloqueada.
   final MediaControlsService? mediaControls;
 
-  /// Inyectable en tests para verificar los comandos de voz («stop»/«play»).
-  final VoiceCommandService? voiceCommands;
-
   const WorkoutPlayerScreen({
     super.key,
     required this.workout,
     this.beeps,
     this.wakeLock,
     this.mediaControls,
-    this.voiceCommands,
   });
 
   @override
@@ -63,10 +58,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   late final BeepService _beeps;
   late final WakeLockService _wakeLock;
   late final MediaControlsService _media;
-  late final VoiceCommandService _voz;
   StreamSubscription<MediaCommand>? _mediaSub;
-  StreamSubscription<VoiceCommand>? _vozSub;
-  bool _comandosVoz = true;
   late final ConfigService _config;
   late final int _intervaloRepeticiones;
   late final int _segundosConteo;
@@ -160,14 +152,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     }
   }
 
-  VoiceCommandService _vozDelContexto() {
-    try {
-      return context.read<VoiceCommandService>();
-    } catch (_) {
-      return NoOpVoiceCommandService();
-    }
-  }
-
   /// Texto secundario de la notificación / MediaSession. Cambia solo al
   /// avanzar de paso, no en cada tick del cronómetro.
   String get _subtituloMedia {
@@ -193,7 +177,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
         reproduciendo: _reproduciendoMedia,
       ),
     );
-    if (_comandosVoz) unawaited(_voz.iniciar());
   }
 
   void _actualizarMedia() {
@@ -208,7 +191,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
 
   void _detenerMedia() {
     unawaited(_media.detener());
-    unawaited(_voz.detener());
   }
 
   /// Devuelve `true` cuando la orden cambió realmente el estado del reproductor.
@@ -243,29 +225,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     }
   }
 
-  /// Si se desactivan los comandos desde Config. durante el workout, se suelta
-  /// el micrófono enseguida (y se retoma si se vuelven a activar).
-  void _onConfigCambio() {
-    if (_config.comandosVoz == _comandosVoz) return;
-    _comandosVoz = _config.comandosVoz;
-    if (!_comandosVoz) {
-      unawaited(_voz.detener());
-    } else if (_inicioConfirmado && !_terminado) {
-      unawaited(_voz.iniciar());
-    }
-    if (mounted) setState(() {});
-  }
-
-  /// «stop» y «play» hacen lo mismo que los botones de la MediaSession, así
-  /// se mantiene una única lógica para Assistant, pantalla bloqueada y voz.
-  void _manejarComandoVoz(VoiceCommand comando) {
-    final cambio = switch (comando) {
-      VoiceCommand.pause => _manejarComandoMedia(MediaCommand.pause),
-      VoiceCommand.play => _manejarComandoMedia(MediaCommand.play),
-    };
-    if (cambio) unawaited(_beeps.confirmacion());
-  }
-
   @override
   void initState() {
     super.initState();
@@ -280,8 +239,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _wakeLock = widget.wakeLock ?? _wakeLockDelContexto();
     _media = widget.mediaControls ?? _mediaDelContexto();
     _mediaSub = _media.commands.listen(_manejarComandoMedia);
-    _voz = widget.voiceCommands ?? _vozDelContexto();
-    _vozSub = _voz.commands.listen(_manejarComandoVoz);
     final service = context.read<RutinaService>();
     _rutinas = widget.workout.rutinaIds
         .map((id) => service.getRutina(id))
@@ -290,7 +247,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
 
     final config = context.read<ConfigService>();
     _config = config;
-    config.addListener(_onConfigCambio);
     _descansoSegundos =
         widget.workout.descansoSegundos ?? config.descansoGlobalSegundos;
     _intervaloRepeticiones = config.intervaloRepeticiones;
@@ -298,7 +254,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     _leerInstrucciones = config.leerInstrucciones;
     _decirRepeticiones = config.decirRepeticiones;
     _decirSegundos = config.decirSegundos;
-    _comandosVoz = config.comandosVoz;
 
     final guardado = _workoutService.getProgreso(widget.workout.id);
     if (guardado != null && _progresoEsValido(guardado)) {
@@ -318,14 +273,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _config.removeListener(_onConfigCambio);
     _instruccionToken++;
     _timer?.cancel();
     _descansoTimer?.cancel();
     _tts.detener();
     _beeps.dispose();
     _mediaSub?.cancel();
-    _vozSub?.cancel();
     _referenciaController.dispose();
     _detenerMedia();
     unawaited(_wakeLock.liberar());
@@ -334,24 +287,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
-      // Pantalla bloqueada o app en segundo plano: se guarda el avance pero la
-      // escucha sigue viva. El servicio en primer plano con tipo `microphone`
-      // permite seguir reconociendo «stop»/«play» con la pantalla apagada.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
       _guardarProgreso();
-      return;
-    }
-    if (state == AppLifecycleState.detached) {
-      _guardarProgreso();
-      unawaited(_voz.detener());
-      return;
-    }
-    if (state == AppLifecycleState.resumed &&
-        _comandosVoz &&
-        _inicioConfirmado &&
-        !_terminado) {
-      // `iniciar()` es idempotente: si ya se estaba escuchando no hace nada.
-      unawaited(_voz.iniciar());
     }
   }
 
@@ -1151,20 +1089,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  Widget _pistaComandosVoz() {
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.mic_none, size: 14, color: Colors.white54),
-        SizedBox(width: 6),
-        Text(
-          'Voz: «stop» pausa · «play» reanuda',
-          style: TextStyle(color: Colors.white54, fontSize: 12),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // El botón de atrás del sistema también pasa por la confirmación de salida.
@@ -1552,10 +1476,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                         ),
                       ],
                     ),
-                    if (_comandosVoz) ...[
-                      const SizedBox(height: 10),
-                      _pistaComandosVoz(),
-                    ],
                     if (!_preparando) ...[
                       const SizedBox(height: 8),
                       TextButton.icon(
@@ -1573,8 +1493,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
               // El número grande es solo decorativo: IgnorePointer deja pasar
               // los toques a Pausar/Reanudar. Si está en pausa se oculta, para
               // que no quede un número congelado tapando los controles al
-              // volver a la app (por ejemplo tras decir «stop» con la pantalla
-              // bloqueada).
+              // volver a la app.
               if (!_pausado &&
                   _descansoRestante != null &&
                   _descansoRestante! <= _segundosConteo)
@@ -2024,10 +1943,6 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                     ),
                                   ],
                                 ),
-                                if (_comandosVoz) ...[
-                                  const SizedBox(height: 4),
-                                  _pistaComandosVoz(),
-                                ],
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [

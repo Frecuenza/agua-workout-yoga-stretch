@@ -18,7 +18,7 @@ abstract class WakeLockService {
 /// tests donde no existe el handler nativo.
 class MethodChannelWakeLockService implements WakeLockService {
   static const MethodChannel _channel = MethodChannel(
-    'com.example.yoga_app/wakelock',
+    'com.frecuenza.workout/wakelock',
   );
 
   @override

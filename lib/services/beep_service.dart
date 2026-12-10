@@ -34,8 +34,7 @@ class BeepService {
     await _reproducirBytes(bytes, _cuencoMilis);
   }
 
-  /// Confirmación corta de que se aceptó «stop»/«play» por voz. Es el único
-  /// pitido que debe oírse al usar comandos: el del reconocedor se silencia.
+  /// Confirmación corta (dos tonos breves).
   Future<void> confirmacion() =>
       _reproducir('confirmacion', const [(900, 70), (1350, 90)]);
 

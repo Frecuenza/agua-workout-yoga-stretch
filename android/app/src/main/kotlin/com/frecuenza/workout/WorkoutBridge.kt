@@ -1,4 +1,4 @@
-package com.example.yoga_app
+package com.frecuenza.workout
 
 import io.flutter.plugin.common.MethodChannel
 

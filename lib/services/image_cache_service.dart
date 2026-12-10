@@ -36,8 +36,12 @@ class ImageCacheService {
       final texto = url.trim();
       if (texto.isNotEmpty) unicas.add(texto);
     }
-    for (final url in unicas) {
-      await _precargarUna(url);
+    // Descarga en paralelo con límite bajo para no saturar red/CPU en arranque.
+    const lote = 3;
+    final lista = unicas.toList();
+    for (var i = 0; i < lista.length; i += lote) {
+      final fin = (i + lote < lista.length) ? i + lote : lista.length;
+      await Future.wait(lista.sublist(i, fin).map(_precargarUna));
     }
   }
 

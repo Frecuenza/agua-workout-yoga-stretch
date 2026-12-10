@@ -15,6 +15,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _indice = 0; // Plan por defecto
+  final Set<int> _visitadas = {0};
 
   static const _paginas = [
     TodoListScreen(),
@@ -26,8 +27,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _visitadas.add(_indice);
     return Scaffold(
-      body: _paginas[_indice],
+      // Carga diferida por pestaña: arranca rápido (solo Plan) y luego preserva
+      // el estado de las pestañas visitadas para navegación fluida.
+      body: IndexedStack(
+        index: _indice,
+        children: List.generate(_paginas.length, (i) {
+          return _visitadas.contains(i) ? _paginas[i] : const SizedBox.shrink();
+        }),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _indice,
         onDestinationSelected: (i) => setState(() => _indice = i),
