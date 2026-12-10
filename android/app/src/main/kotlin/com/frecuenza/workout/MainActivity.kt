@@ -1,4 +1,4 @@
-package com.example.yoga_app
+package com.frecuenza.workout
 
 import android.Manifest
 import android.content.Context
@@ -15,8 +15,8 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val WAKE_LOCK_CHANNEL = "com.example.yoga_app/wakelock"
-        private const val MEDIA_CHANNEL = "com.example.yoga_app/media_controls"
+        private const val WAKE_LOCK_CHANNEL = "com.frecuenza.workout/wakelock"
+        private const val MEDIA_CHANNEL = "com.frecuenza.workout/media_controls"
         private const val WAKE_LOCK_TAG = "WorkoutApp:WorkoutTimer"
         private const val REQUEST_POST_NOTIFICATIONS = 2001
     }
@@ -76,7 +76,7 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "com.example.yoga_app/app",
+            "com.frecuenza.workout/app",
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "openUrl" -> {

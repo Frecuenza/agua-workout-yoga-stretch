@@ -10,7 +10,7 @@ enum MediaCommand { play, pause, next, previous }
 /// notificación y la MediaSession (controles en la pantalla bloqueada).
 class MediaControlsService {
   static const MethodChannel _channel = MethodChannel(
-    'com.example.yoga_app/media_controls',
+    'com.frecuenza.workout/media_controls',
   );
 
   final StreamController<MediaCommand> _controller =

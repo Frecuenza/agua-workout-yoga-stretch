@@ -76,7 +76,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final modoNoche = context.watch<ThemeService>().modoNoche;
     return MaterialApp(
-      title: 'Workout App',
+      title: 'Frecuenza Workout',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6B8E5A)),

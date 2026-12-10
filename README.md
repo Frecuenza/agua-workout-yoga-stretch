@@ -1,4 +1,4 @@
-# Workout App
+# Frecuenza Workout
 
 Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agruparlas en **workouts**. Sirve para cualquier disciplina: yoga, entrenamiento de fuerza, cardio, etc. Funciona en **Android** y en **Web** (Chrome).
 
@@ -238,7 +238,7 @@ temporizadores y los pitidos sigan funcionando **con la pantalla apagada** o con
 la app en segundo plano, sin obligar a mantener la pantalla encendida. Se libera
 al pausar, al salir, al terminar el workout o al destruir la actividad.
 
-Se implementa con un `MethodChannel` (`com.example.yoga_app/wakelock`) registrado
+Se implementa con un `MethodChannel` (`com.frecuenza.workout/wakelock`) registrado
 en `MainActivity.kt`, con un servicio `NoOp` en Web/tests.
 
 ### Controles en la pantalla bloqueada
@@ -284,7 +284,7 @@ archivos y es lo que Google Play recomienda.
 
 Antes de publicar en Google Play también hay que:
 
-1. Reemplazar el `applicationId` `com.example.yoga_app` por un identificador propio.
+1. Reemplazar el `applicationId` `com.frecuenza.workout` por un identificador propio.
 2. Configurar un *signing config* de release con una clave de upload real (hoy se
    reutiliza la clave de debug, que Play no acepta).
 3. Generar un AAB (`flutter build appbundle`) y completar la ficha de la tienda.

@@ -9,7 +9,7 @@ class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
   static const MethodChannel _channel = MethodChannel(
-    'com.example.yoga_app/app',
+    'com.frecuenza.workout/app',
   );
 
   Future<void> _abrirUrl(BuildContext context, String url) async {

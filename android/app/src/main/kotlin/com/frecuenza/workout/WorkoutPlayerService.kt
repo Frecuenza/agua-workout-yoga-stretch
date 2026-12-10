@@ -1,4 +1,4 @@
-package com.example.yoga_app
+package com.frecuenza.workout
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -24,13 +24,13 @@ import androidx.media.app.NotificationCompat.MediaStyle
  */
 class WorkoutPlayerService : Service() {
     companion object {
-        const val ACTION_START = "com.example.yoga_app.START"
-        const val ACTION_UPDATE = "com.example.yoga_app.UPDATE"
-        const val ACTION_STOP = "com.example.yoga_app.STOP"
-        const val ACTION_PLAY = "com.example.yoga_app.PLAY"
-        const val ACTION_PAUSE = "com.example.yoga_app.PAUSE"
-        const val ACTION_NEXT = "com.example.yoga_app.NEXT"
-        const val ACTION_PREVIOUS = "com.example.yoga_app.PREVIOUS"
+        const val ACTION_START = "com.frecuenza.workout.START"
+        const val ACTION_UPDATE = "com.frecuenza.workout.UPDATE"
+        const val ACTION_STOP = "com.frecuenza.workout.STOP"
+        const val ACTION_PLAY = "com.frecuenza.workout.PLAY"
+        const val ACTION_PAUSE = "com.frecuenza.workout.PAUSE"
+        const val ACTION_NEXT = "com.frecuenza.workout.NEXT"
+        const val ACTION_PREVIOUS = "com.frecuenza.workout.PREVIOUS"
 
         const val EXTRA_TITLE = "title"
         const val EXTRA_SUBTITLE = "subtitle"

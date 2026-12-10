@@ -22,7 +22,7 @@ fun signingProp(name: String, env: String?): String? =
     env ?: keystoreProperties.getProperty(name)?.takeIf { it.isNotBlank() }
 
 android {
-    namespace = "com.example.yoga_app"
+    namespace = "com.frecuenza.workout"
     // Valores explícitos para distribución: Flutter 3.50 usa API 36 por defecto.
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
@@ -33,10 +33,9 @@ android {
     }
 
     defaultConfig {
-        // applicationId definitivo pendiente de confirmación del propietario.
-        // Propuesta: "ar.com.diegox.workout" (o el dominio inverso real del sitio).
-        // NO cambiar sin confirmar: cambiarlo rompe actualizaciones sobre instalaciones previas.
-        applicationId = "com.example.yoga_app"
+        // ID de aplicación definitivo para publicación (Google Play).
+        // NO cambiar después de publicar: cambiarlo rompe actualizaciones sobre instalaciones previas.
+        applicationId = "com.frecuenza.workout"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

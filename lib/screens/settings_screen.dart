@@ -326,7 +326,7 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  static const _channel = MethodChannel('com.example.yoga_app/app');
+  static const _channel = MethodChannel('com.frecuenza.workout/app');
 
   Future<void> _abrirUrl(BuildContext context, String url) async {
     final uri = Uri.tryParse(url);

@@ -2,7 +2,7 @@
 ///
 /// Mantener en sync con `pubspec.yaml` version.
 class AppInfo {
-  static const String appName = 'Workout App';
+  static const String appName = 'Frecuenza Workout';
   static const String versionName = '1.0.0';
   static const int versionCode = 1;
 
