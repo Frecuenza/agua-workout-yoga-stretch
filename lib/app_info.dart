@@ -3,8 +3,8 @@
 /// Mantener en sync con `pubspec.yaml` version.
 class AppInfo {
   static const String appName = 'Workout Yoga Stretch';
-  // Developer: Aton (internal credit).
-  static const String developer = 'Aton';
+  // Developer: yoixo (internal credit).
+  static const String developer = 'yoixo';
   static const String versionName = '1.0.0';
   static const int versionCode = 1;
 
