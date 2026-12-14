@@ -41,6 +41,30 @@ void main() {
     );
   });
 
+  test('acepta encabezados en inglés', () async {
+    SharedPreferences.setMockInitialValues({});
+    final rutinas = RutinaService();
+    final workouts = WorkoutService();
+    final service = CsvImportService(rutinas, workouts);
+
+    const csvEn =
+        'name,duration (sec),reps,photo,description,workout,instructions\n'
+        'Cat-Cow,30,0,https://ejemplo.com/gato.png,"Gentle flow",Morning Yoga,"Arch:seconds:10|Round:reps:5"\n';
+
+    final result = await service.importar(csvEn, actualizarExistentes: false);
+
+    expect(result.creadas, 1);
+    expect(result.hayErrores, isFalse);
+    final rutina = rutinas.rutinas.single;
+    expect(rutina.nombre, 'Cat-Cow');
+    expect(rutina.fotoPath, 'https://ejemplo.com/gato.png');
+    expect(rutina.description, 'Gentle flow');
+    expect(rutina.duracion, 10);
+    expect(rutina.repeticiones, 5);
+    expect(rutina.instrucciones, hasLength(2));
+    expect(workouts.workouts.single.nombre, 'Morning Yoga');
+  });
+
   test('omite o actualiza rutinas existentes por nombre', () async {
     SharedPreferences.setMockInitialValues({});
     final rutinas = RutinaService();

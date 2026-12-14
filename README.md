@@ -1,313 +1,247 @@
 # Frecuenza Workout
 
-Aplicación Flutter (prototipo) para gestionar **rutinas de ejercicio** y agruparlas en **workouts**. Sirve para cualquier disciplina: yoga, entrenamiento de fuerza, cardio, etc. Funciona en **Android** y en **Web** (Chrome).
+**A flexible workout planner, interval timer, and voice-guided routine companion for yoga, stretching, strength training, mobility, and any time- or repetition-based exercise — built with Flutter for Android and Web.**
 
-## Características
+Frecuenza Workout lets you create your own routines, combine them into workouts, organize them into reusable plans, and follow along with a full-screen player, audio cues, and hands-free voice coaching. Everything is stored locally on your device: no account, no backend, no ads, and no tracking.
 
-- **Rutinas** (CRUD completo): nombre, duración (**siempre en segundos**), repeticiones, URL de foto y descripción en **Markdown**.
-  - Al guardar, es obligatorio ingresar **duración o repeticiones**, pero **nunca ambas** en la misma rutina. Al escribir una se limpia la otra automáticamente.
-  - **Instrucciones numeradas**: se pueden agregar pasos con texto y **duración en segundos O repeticiones** (nunca ambas en el mismo paso). Se pueden subir, bajar y eliminar. Si la rutina tiene instrucciones, sus duraciones/repeticiones se **suman** y reemplazan a las del formulario.
-  - La descripción se muestra formateada por defecto; al tocar "Editar" se ve el código Markdown y el botón ojo 👁️ permite previsualizar.
-- **Workouts** (CRUD completo): nombre, **Referencia** en Markdown (notas/ajustes del workout) y selección múltiple de rutinas.
-  - Una rutina puede pertenecer a **varios workouts**.
-  - Se pueden agregar rutinas a workouts desde la lista (botón ➕) o desde el formulario de la rutina.
-  - En el formulario del workout ya no se listan todas las rutinas: el botón **Agregar** abre una **pantalla completa** con **buscador en vivo**, el interruptor **Solo sin asignar** (activo por defecto) y paginación de **10 en 10** con "Cargar más". Al desactivar el interruptor se muestran todas las rutinas, excepto las ya agregadas al workout actual. Se pueden marcar varias y confirmar de una vez.
-  - **Selección múltiple**: desde el icono ☑️ del AppBar se activa el modo selección; marcá varias rutinas y con **"Eliminar rutinas"** las borrás masivamente (solo rutinas; también se quitan de todos los workouts) tras confirmar. Para agregar rutinas a workouts, usá el botón ➕ de cada rutina o el formulario del workout.
-  - **Orden de ejecución**: al crear/editar un workout, las rutinas seleccionadas aparecen en la sección "Orden de ejecución" y se pueden reordenar arrastrando ⋮≡. El reproductor las recorre en ese orden. Tocá una rutina para abrir directamente su editor.
-  - **Eliminar**: no hay botón de papelera. Deslizá la fila hacia la **izquierda** (en Workouts y en Rutinas) y confirmá en el diálogo antes de borrar. Al eliminar una rutina, también se quita de todos los workouts.
-  - **Duración total estimada**: cada fila del listado de Workouts muestra la cantidad de rutinas abreviada y los **minutos** (por ejemplo, `11 rut · 18 min`). Suma el tiempo de todas las rutinas (instrucciones incluidas), el descanso del workout o el global, y la preparación inicial. Usa el **intervalo de repeticiones** configurado. Se descartan los segundos; no incluye pausas manuales ni la espera por la lectura en voz alta.
-- **Orden personalizado**: las rutinas y los workouts se pueden reordenar arrastrando el ícono ⋮≡ (a la izquierda de cada fila), igual que los pasos dentro del "Orden de ejecución" de un workout. El orden se guarda localmente y, en el caso de las rutinas, se respeta incluso con búsqueda/filtro activo.
-- **Búsqueda y filtros** en la lista de rutinas:
-  - Buscador en vivo (sin presionar Enter) por nombre de rutina o de workout.
-  - Filtro múltiple por workouts (ícono de embudo en la misma fila del buscador).
-- **Stats**: nuevo destino del menú, después de **Rutinas** (`Workouts · Rutinas · Stats · Config.`). Cada workout completado se guarda localmente y se muestran **workouts**, **minutos**, **racha**, **últimos 7 días**, un mini gráfico de constancia y el historial de workouts realizados.
-- **Reproductor de workouts**: botón ▶ en cada workout que abre una pantalla a pantalla completa con la imagen grande, el nombre y la descripción Markdown de cada rutina, en el orden guardado. Incluye **Siguiente/Anterior**, **avance automático** y pantalla final de "Workout completado" con la **Referencia** del workout editable para anotar ajustes de la sesión.
-  - Una rutina sin instrucciones se ejecuta según su único valor: si es de **duración**, hace cuenta regresiva; si es de **repeticiones**, avanza una repetición por intervalo.
-  - Con **instrucciones**, se muestra solo el **título y el paso actual** (sin descripción). Los pasos avanzan uno por uno. Las instrucciones **no** aparecen en preparación ni en descansos.
-  - En los pasos o rutinas de **tiempo**, al quedar **N segundos** (configurable, 3 por defecto) aparece un contador grande y **suena un tono sutil en cada segundo** (3, 2 y 1 con el valor por defecto). En **0** suena el **aviso claro** (el tono que antes marcaba 3 y 2), más fuerte y distinto del conteo. Al terminar **todo el workout** suena un **gong/cuenco tibetano agudo y metálico, más fuerte y prolongado** (tres golpes decrecientes como campanada y cola larga) que marca la meta, distinto de los pitidos de cada paso o repetición.
-  - En los pasos o rutinas por **repeticiones**, el conteo baja desde **M segundos** (configurable, 6 por defecto) y **suena al terminar en 0**, sumando una repetición; luego vuelve a M y repite. Así, la **primera** repetición también suena (al llegar a 0, no al inicio) y el "Intervalo de repeticiones" funciona igual con 3, 5 o cualquier valor. La última repetición usa directamente el **pitido final**, sin solapar dos sonidos. El aviso de "**Segundos de conteo**" **no se usa acá**: solo aplica a duración, preparación y descansos.
-  - **Modo imagen**: deslizá hacia **abajo** desde la **rayita** superior del panel (la manija gris centrada) para ocultarlo todo y dejar solo la foto a pantalla completa. Deslizar desde la imagen **ya no oculta** el panel, para evitar que se esconda sin querer; el gesto necesita un recorrido mínimo de 48 px. Para volver, deslizá hacia **arriba** sobre la imagen, tocala o tocá la flecha ↑ que aparece abajo. El cronómetro sigue visible.
-- **Descanso entre rutinas**: se configura globalmente en "Config." (por defecto 15 segundos). La **primera vez** que se da ▶ aparece un diálogo para ajustarlo; las siguientes veces el workout arranca directo con el valor guardado. Durante la reproducción se puede cambiar con **Modificar**. El valor elegido se guarda **por workout**. Al arrancar se muestra primero una pantalla de **Preparación** con la imagen, el nombre y la descripción del primer ejercicio. Entre rutinas se muestra la misma pantalla de descanso con la **imagen, el nombre y la descripción Markdown de la siguiente rutina**, cuenta regresiva y opción de saltarlo. Tanto la **Preparación** como los **Descansos** se pueden **pausar** con **Pausar / Reanudar**: el conteo se congela y sigue desde el tiempo restante.
-- **Salir y continuar después**: en cualquier momento se puede salir con el ícono ✕ (o el botón atrás del dispositivo); se pide confirmación y, si el workout ya había avanzado, se guarda el progreso (paso, repeticiones, tiempo restante y si estaba pausado). Al volver a abrir ese workout aparece la opción de **"Reiniciar el workout"** o **"Continuar donde se quedó anteriormente"**. El progreso se descarta al completar o al reiniciar, y también se guarda si la app pasa a segundo plano.
-- **Importación masiva por CSV**: desde "Config." → "Importar rutinas (CSV)". Importa **solo rutinas** y las vincula a workouts por nombre (si el workout no existe, se crea). Detecta duplicados por nombre y permite **omitir** o **actualizar** las rutinas existentes. Ver [formato](#importación-csv).
-- **Lectura en voz alta**: durante la preparación y los descansos se lee el **título** del ejercicio. El idioma se **detecta automáticamente del dispositivo** (por ejemplo `es-AR` o `es-ES`) y se usa una voz disponible de ese idioma del motor del sistema (normalmente Google TTS), en lugar de quedar en inglés. En "Config." → "Lectura en voz alta" se elige qué se lee: **ninguno**, **solo título**, **solo descripción** o **título y descripción** (los marcadores Markdown se ignoran). Si activás **"Leer instrucciones"** en Config., al iniciar cada paso se lee su **texto**; En "Config." → "Detalle de las instrucciones" podés elegir que también diga la **cantidad de repeticiones** (por ejemplo: "Inhala, 10 repeticiones") y/o la **duración en segundos** de los pasos por tiempo (por ejemplo: "Inhala, 30 segundos"), o dejar ambos apagados para oír solo el texto. Por defecto se leen las repeticiones y **no** los segundos. Al **primer paso de cada rutina con instrucciones** se le antepone **"Inicio"** («Inicio. Inhala»); el resto de los pasos de esa misma rutina se leen sin esa palabra y se vuelve a decir al pasar a otra rutina. El **conteo recién arranca cuando termina la lectura** (se muestra "Escuchando…"). Es un ajuste independiente y usa el mismo idioma del dispositivo; sin él, durante el ejercicio no se lee nada. En "Config." → "Velocidad de la voz" se regula la velocidad (0.5× a 1.5×, **0.7× por defecto**; 1.0× es la velocidad normal). El cambio se aplica de inmediato a todas las lecturas y se guarda entre sesiones.
-- **Ajustes de ejecución** en "Config." (mínimo 1 segundo): **Intervalo de repeticiones** 6 por defecto y **Segundos de conteo** 3 por defecto.
-  - **Intervalo de repeticiones**: segundos entre repeticiones; aplica a instrucciones por repeticiones y a rutinas configuradas por repeticiones.
-  - **Segundos de conteo**: cuántos segundos antes del final aparece el contador grande y suena un tono **sutil en cada segundo**; aplica a instrucciones de tiempo, rutinas con duración y también a la **Preparación** y a los **Descansos** (en 0 suena el aviso claro). **No aplica a rutinas por repeticiones**, que tienen su propio pitido de repetición.
-- **Modo noche**: se activa desde la pestaña "Config." y se guarda la preferencia.
-- **Persistencia local** con `shared_preferences` (JSON). No requiere backend.
-- Imagen con **frame 1:1** (400×400) centrado en el formulario.
+![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)
+![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
+![Web](https://img.shields.io/badge/Web-Chrome-4285F4?logo=googlechrome&logoColor=white)
+![Local-first](https://img.shields.io/badge/Local--first-offline--ready-6B8E5A)
 
-## Importación CSV
+## Features
 
-El archivo puede tener encabezado (recomendado) o no. Los nombres de columna aceptados son «nombre / rutina», «duración (seg) / duracion / duration», «repeticiones / reps», «foto / imagen / url», «descripción / description», «workout / workouts» e «instrucciones / instruccion / pasos / steps». Si no hay encabezado, se usa este orden:
+- **Works for any discipline**: yoga, stretching, mobility, strength training, calisthenics, cardio, physical therapy exercises, and more. Routines can be **time-based**, **repetition-based**, or a mix of both in their step-by-step instructions.
+- **Routine builder**: create and edit routines with a name, image URL, Markdown description, and numbered instructions. Each step is defined by either **duration in seconds** or **repetitions** — never both in the same step. Steps can be reordered and removed, and totals are calculated automatically.
+- **Workout builder**: group routines into workouts, reorder them in the exact execution sequence, add Markdown reference notes (also editable after completing a workout), override the rest time per workout, and see an estimated total duration.
+- **Plans to build habits**: organize workouts into named plans (for example, by day or program), reorder plans and workouts, and start any workout directly from the Plan tab.
+- **Starter yoga plan included**: the repository ships with a ready-to-import CSV at [`examples/rutinas_yoga_basicas.csv`](examples/rutinas_yoga_basicas.csv) containing five foundational yoga poses with images, Markdown descriptions, and step-by-step instructions, grouped into two starter workouts.
+- **Full-screen workout player**: preparation countdown, automatic or manual advance, previous/next controls, rest screens between routines with a preview of the next routine, pause/resume, skip rest, and the option to continue from where you left off. Includes an image-only mode that hides the panel so you can follow the pose photo full screen.
+- **Audio and voice coaching**: subtle countdown tones, repetition beeps, a clear end-of-step cue, and a distinct final gong. Optional text-to-speech reads titles/descriptions during preparation and rest, and reads each instruction when its step starts. Voice speed is adjustable from 0.5× to 1.5× (default 0.7×), and the device language is detected automatically.
+- **Progress stats**: track completed workouts, total minutes, current and best streaks, workouts this week, a 7-day consistency chart, and your recent workout history.
+- **Bulk CSV import**: import routines and instructions in one file, link them to workouts by name (missing workouts are created automatically), choose to skip or update duplicates, and optionally replace existing routines before importing.
+- **Works offline**: routines, workouts, plans, settings, progress, and stats are stored locally with `shared_preferences`. Routine images are cached for offline viewing.
+- **Thoughtful Android experience**: keeps the screen on during an active workout, continues timing with the screen locked, and exposes previous/pause/next controls through a foreground notification and lock-screen media session.
+- **Customizable**: dark mode, rest time between routines, repetition interval, countdown seconds, instruction reading options, voice speed, and more.
+
+## Download and install (Android APK)
+
+Frecuenza Workout is distributed as a signed APK that you can install directly on Android, without needing Google Play.
+
+**Requirements:** Android 7.0 (API 24) or newer.
+
+1. Download the latest `app-release.apk` from the **Releases** page of this repository.
+2. Open the downloaded file on your Android device.
+3. If Android asks, allow installing from this source (for example, your browser or file manager): **Settings → Apps → Special access → Install unknown apps**.
+4. Tap **Install**, then open **Frecuenza Workout**.
+
+**Updating:** install the newer APK over the existing app. Your routines, workouts, plans, and stats are kept as long as updates are signed with the same key. Uninstalling the app removes all local data.
+
+**Optional integrity check:** compare the APK's SHA-256 with the value published in the release notes:
+
+```bash
+sha256sum app-release.apk
+```
+
+## Quick start
+
+1. **Create routines**: open the **Rutinas** tab and add a routine. Choose a duration in seconds or a number of repetitions, optionally add an image, Markdown description, and numbered instructions.
+2. **Create a workout**: open **Workouts**, add routines, and drag them into the order you want.
+3. **Build a plan**: in the **Plan** tab, add workouts to a named plan.
+4. **Start training**: press ▶ on a workout or plan item. Use the player controls to pause, skip, go back, adjust rest, or switch to image-only mode.
+5. **Review progress**: check the **Stats** tab for totals, streaks, the weekly chart, and history.
+
+To try the included starter yoga content, open **Config. → Importar rutinas (CSV)**, select [`examples/rutinas_yoga_basicas.csv`](examples/rutinas_yoga_basicas.csv), and confirm. The poses and starter workouts are created automatically.
+
+### Default timer settings
+
+All defaults are adjustable in **Config.** (Settings):
+
+| Setting | Default |
+| --- | --- |
+| Rest between routines | 15 seconds |
+| Repetition interval | 6 seconds |
+| Countdown warning | 3 seconds |
+| Read instructions aloud | On |
+| Say repetition count in instructions | On |
+| Say duration in seconds in instructions | Off |
+| Voice speed | 0.7× (range 0.5×–1.5×) |
+| What to read during preparation/rest | Title |
+| Dark mode | Off |
+
+> The current in-app interface strings are in Spanish. Code, documentation, CSV aliases, and voice language detection are ready for English and other device languages.
+
+## CSV import format
+
+The CSV importer creates or updates **routines** and links them to **workouts** by name. A header row is recommended but optional.
+
+| Column | Accepted header names | Notes |
+| --- | --- | --- |
+| Routine name | `name`, `nombre`, `rutina` | Required |
+| Duration | `duration`, `duration (sec)`, `duration (seconds)`, `duracion`, `duracion (seg)` | In seconds |
+| Repetitions | `reps`, `repeticiones` | Used when duration is empty or zero |
+| Image | `photo`, `image`, `picture`, `foto`, `imagen`, `url` | Optional image URL |
+| Description | `description`, `descripcion` | Optional Markdown |
+| Workouts | `workout`, `workouts` | Separate multiple names with `|` or `;` |
+| Instructions | `instructions`, `steps`, `instrucciones`, `instruccion`, `pasos` | Optional step-by-step instructions |
+
+A routine needs **either duration or repetitions** in each row. If both are present, duration wins. Fields containing commas or line breaks must be wrapped in double quotes; escape a literal quote by doubling it (`""`).
+
+### Example CSV
 
 ```csv
-nombre,duracion (seg),repeticiones,foto,descripcion,workout,instrucciones
-Postura del gato,30,0,https://ejemplo.com/gato.png,"Estira la columna, suave",Yoga matutino,
-Sentadillas,0,20,,3 series,Rutina de piernas|Yoga matutino,
-Respiración,,,,"Inhala y exhala",Yoga matutino,"Inhala::seg::10|Exhala::seg::20|Repite::rep::5"
+name,duration,reps,photo,description,workout,instructions
+Cat-Cow,30,0,https://example.com/cat-cow.jpg,"**Cat-Cow**. Move slowly with your breath.",Morning Yoga,"On all fours:seconds:10|Arch and round:seconds:20|Repeat:reps:5"
+Squats,0,20,,Three controlled sets,Legs|Morning Yoga,
+Breathing,,,,"Inhale and exhale slowly.",Morning Yoga,"Inhale:seconds:10|Exhale:seconds:20|Repeat:reps:5"
 ```
 
-- La **duración siempre se expresa en segundos**; ya no hay columna `unidad`. Si un CSV antiguo trae esa columna, se ignora y el valor de duración se toma como segundos.
-- Varios workouts para una misma rutina: separarlos con `|` o `;` dentro de la celda.
-- Los campos que contengan comas o saltos de línea (por ejemplo Markdown) deben ir entre comillas dobles; para una comilla literal, duplicarla (`""`).
-- Cada fila debe tener **duración o repeticiones**; si no, se informa el error con el número de fila y se ignora. Si ambas están presentes, se conserva la duración y se descartan las repeticiones.
-- El vínculo con workouts por nombre es **insensible a mayúsculas** y se hace siempre, incluso cuando la rutina se omite o se actualiza.
-- **Borrar rutinas existentes**: activá ese interruptor para eliminar **todas** las rutinas actuales (y desvincularlas de los workouts) justo antes de importar; los workouts se conservan. Pide confirmación y no borra nada si el CSV no es válido. Es la forma de hacer una importación limpia sin duplicados.
-- La importación **espera a que termine la carga local inicial** antes de escribir. Esto evita que en Android (donde `shared_preferences` tarda un poco más) los workouts queden vinculados a rutinas que después desaparecían.
-- Al terminar se muestra un resumen: eliminadas, creadas, actualizadas, omitidas, workouts creados, vínculos nuevos y errores.
-- **Ejemplo listo para probar:** [`examples/rutinas_yoga_basicas.csv`](examples/rutinas_yoga_basicas.csv) tiene 5 posturas básicas en español, con imágenes de Wikimedia Commons, descripción Markdown, pasos con segundos y repeticiones, y vínculos con los workouts «Yoga básico» y «Rutina matutina».
+### Instructions in one cell
 
-### Instrucciones en una sola celda
-
-La columna opcional `instrucciones` permite importar los pasos numerados de la rutina. **Todos los pasos van en un mismo campo**, separados por `|`, y cada paso usa la sintaxis:
+Instructions go in a single cell, with steps separated by `|`. Each step uses:
 
 ```text
-texto:tipo:cantidad
+text:type:amount
 ```
 
-- `tipo` indica si la cantidad es tiempo o repeticiones: `seg` (o `s`, `segundo`, `segundos`, `second`, `seconds`) para **segundos**, y `rep` (o `r`, `repeticion`, `repeticiones`, `reps`, `repetition`, `repetitions`) para **repeticiones**. No se aceptan mayúsculas ni otros valores.
-- Cada paso lleva **segundos o repeticiones, nunca ambos**; se pueden mezclar tipos entre pasos. Ejemplo: `Inhala:seg:10|Exhala:seg:20|Repite:rep:5`.
-- El texto del paso puede contener dos puntos: solo se interpretan como separadores los dos últimos (`texto: con: signos:seg:10`). Por compatibilidad también se aceptan pasos con `::` (`Inhala::seg::10`).
-- Si la celda tiene instrucciones, se **ignoran** `duracion`/`repeticiones` de la fila y la rutina guarda la **suma** de los segundos y de las repeticiones de sus pasos, igual que al crearla desde el formulario. Por eso esa fila no necesita duración ni repeticiones.
-- Un paso vacío, sin texto, con cantidad no positiva o con un tipo desconocido produce un error con el **número de fila y de paso**, y la fila se ignora.
-- Para CSV sin encabezado, `instrucciones` es la **octava** columna (índice 7); puede omitirse al final.
+- `type` is `seg` or `rep` (also accepted: `s`, `segundo`, `segundos`, `second`, `seconds`; `r`, `repeticion`, `repeticiones`, `reps`, `repetition`, `repetitions`).
+- Each step uses either seconds or repetitions, never both; different steps can mix types.
+- The step text may contain colons — only the last two separators split `text:type:amount`.
+- When instructions are present, row-level duration/reps are ignored and the routine totals are summed from its steps.
+- An empty step, missing text, non-positive amount, or unknown type reports an error with the row and step number and skips that row.
 
-## Requisitos
+Additional import behavior:
 
-| Herramienta | Versión |
+- Workout links are case-insensitive and are created even when an existing routine is updated.
+- Enable **update existing** to overwrite routines with matching names; otherwise duplicates are skipped.
+- Enable **delete existing routines** to remove all routines (and their workout links) before importing; workouts themselves are kept.
+- A summary shows deleted, created, updated, skipped, workouts created, new links, and errors.
+
+## Build from source
+
+### Requirements
+
+| Tool | Version |
 | --- | --- |
-| Flutter | 3.50.0 (canal `stable`) |
-| Dart | SDK `^3.14.0` |
-| Java (para Android) | JDK 17 |
-| Android SDK | API 36 (compileSdk) |
+| Flutter | 3.50.0 (`stable`) |
+| Dart SDK | `^3.14.0` |
+| Java (Android) | JDK 17 |
+| Android SDK | API 36 (`compileSdk`) |
 
-Verificá tu entorno con:
+Check your environment with:
 
 ```bash
 flutter --version
 flutter doctor -v
 ```
 
-> **Nota:** se usa el canal `stable`. El canal `master` presentó un crash del compilador Dart durante el desarrollo de este prototipo.
-
-## Instalación
+### Run locally
 
 ```bash
-cd /home/dx/Projects/yoga_app
+git clone https://gitlab.com/tool-a/rutina-workout.git
+cd rutina-workout
 flutter pub get
 ```
 
-## Ejecutar la app
-
-### En Android (dispositivo o emulador)
-
-Listá los dispositivos conectados:
+Run on Android (device or emulator):
 
 ```bash
 flutter devices
-```
-
-Y ejecutá:
-
-```bash
 flutter run
 ```
 
-O para un dispositivo específico:
-
-```bash
-flutter run -d <device-id>
-```
-
-> Para compilar el APK de release: `flutter build apk --release`
-
-### En Web / Chrome (recomendado para revisión rápida)
+Run on Web/Chrome:
 
 ```bash
 flutter run -d chrome
 ```
 
-O generá el build estático y servilo:
+Build a static web version:
 
 ```bash
 flutter build web
 python3 -m http.server 8080 --directory build/web
 ```
 
-Luego abrí **http://localhost:8080** en el navegador.
+Then open `http://localhost:8080`.
 
-## Estructura del proyecto
-
-```
-lib/
-├── main.dart                          # Entry point + MultiProvider (Rutina, Workout, Theme, Config)
-├── models/
-│   ├── instruccion.dart               # Modelo de paso numerado (tiempo o repeticiones)
-│   ├── rutina.dart                    # Modelo Rutina + toJson/fromJson
-│   └── workout.dart                   # Modelo Workout + copyWith + toJson/fromJson
-├── services/
-│   ├── rutina_service.dart            # CRUD de rutinas en SharedPreferences
-│   ├── workout_service.dart           # CRUD de workouts + gestión de pertenencias
-│   ├── theme_service.dart             # Preferencia de modo noche
-│   ├── config_service.dart            # Descanso, intervalo, conteo, lectura y velocidad de voz
-│   ├── beep_service.dart              # Pitidos generados en código (WAV)
-│   ├── csv_import_service.dart        # Parser CSV + importación y vinculación
-│   ├── image_cache_service.dart       # Descarga de fondo y caché de imágenes por URL
-│   └── tts_service.dart               # Síntesis de voz del sistema
-├── utils/
-│   ├── image_url.dart                 # URL del proxy de imágenes (configurable)
-│   └── nombres.dart                   # Normalización de nombres para vínculos
-├── widgets/
-│   └── imagen_remota.dart             # Imagen cacheada con fallback directo ↔ proxy
-└── screens/
-    ├── home_screen.dart               # Navegación inferior (Workouts / Rutinas / Config.)
-    ├── rutina_list_screen.dart        # Lista, búsqueda y filtro múltiple
-    ├── rutina_form_screen.dart        # Alta/edición de rutina
-    ├── workout_list_screen.dart       # Lista de workouts
-    ├── workout_form_screen.dart       # Alta/edición de workout
-    ├── workout_player_screen.dart     # Reproductor a pantalla completa del workout
-    ├── settings_screen.dart           # Configuración (modo noche, importación, extensible)
-    └── import_screen.dart             # Pantalla de importación CSV
-```
-
-## Modelo de datos
-
-### Rutina
-
-| Campo | Tipo | Descripción |
-| --- | --- | --- |
-| `id` | `String` | Identificador único (timestamp) |
-| `nombre` | `String` | Nombre de la rutina (requerido) |
-| `duracion` | `int` | Duración total en **segundos** (suma de instrucciones si las hay). Se usa **o** este campo **o** `repeticiones` |
-| `repeticiones` | `int` | Cantidad total de repeticiones (0 si no se usa; nunca junto a `duracion`) |
-| `instrucciones` | `List<Instruccion>` | Pasos numerados con `texto`, `duracionSegundos` **o** `repeticiones` |
-| `fotoPath` | `String?` | URL de la imagen |
-| `description` | `String?` | Texto en Markdown |
-| `fechaCreacion` | `DateTime` | Fecha de creación |
-
-### Workout
-
-| Campo | Tipo | Descripción |
-| --- | --- | --- |
-| `id` | `String` | Identificador único (timestamp) |
-| `nombre` | `String` | Nombre del workout (requerido) |
-| `descripcion` | `String?` | Texto en Markdown |
-| `rutinaIds` | `List<String>` | IDs de las rutinas incluidas |
-| `fechaCreacion` | `DateTime` | Fecha de creación |
-| `descansoSegundos` | `int?` | Descanso propio del workout (`null` = usar el global) |
-
-## Persistencia
-
-Los datos se guardan localmente como JSON en `shared_preferences`:
-
-| Clave | Contenido |
-| --- | --- |
-| `workout_rutinas` | Lista de rutinas |
-| `workout_workouts` | Lista de workouts |
-| `modo_noche` | Preferencia de tema oscuro (`bool`) |
-| `descanso_global_segundos` | Descanso por defecto entre rutinas (`int`, 15 por defecto) |
-| `intervalo_repeticiones_segundos` | Segundos entre repeticiones; aplica a instrucciones y rutinas por repeticiones (`int`, 6 por defecto) |
-| `segundos_conteo_aviso` | Segundos antes del final para el contador grande y el aviso sutil, que suena en cada segundo (en 0 suena el tono claro); aplica a instrucciones de tiempo, rutinas con duración, preparación y descansos (no a repeticiones; `int`, 3 por defecto) |
-| `leer_instrucciones` | Lee el texto de cada paso al iniciarlo; antepone «Inicio» solo al primer paso de cada rutina (`bool`, `true` por defecto) |
-| `leer_repeticiones_instrucciones` | Además del texto, dice la cantidad en pasos por repeticiones (`bool`, `true` por defecto) |
-| `leer_segundos_instrucciones` | Además del texto, dice la duración en pasos por tiempo (`bool`, `false` por defecto) |
-| `lectura_voz` | Qué se lee: `ninguno`, `titulo`, `descripcion` o `ambos` (`titulo` por defecto; migra el antiguo `leer_descripcion_voz`) |
-| `velocidad_voz` | Velocidad de la síntesis de voz (`double`, 0.7 por defecto, rango 0.5–1.5; 1.0 es normal) |
-
-El descanso de cada workout se guarda dentro del JSON de `workout_workouts`, en el campo `descansoSegundos`.
-
-Al ser almacenamiento local del dispositivo/navegador, **no hay sincronización entre plataformas**. Borrar los datos de la app reinicia el contenido.
-
-### Imágenes, CORS y proxy
-
-En Web, el navegador bloquea imágenes de servidores que no envían `Access-Control-Allow-Origin` (por ejemplo, URLs de Storyblok). En Android, algunos hosts (como Wikimedia) responden `429` a la IP del dispositivo. Por eso `widgets/imagen_remota.dart` hace **dos intentos**: en Web prueba primero el proxy y después la URL directa; en nativo prueba primero la directa y después el proxy. Si ambos fallan, muestra un ícono de imagen rota. La URL guardada siempre es la original.
-
-Las imágenes que se muestran se guardan en la **caché de la app** (`flutter_cache_manager`, hasta 1000 archivos / 30 días), así que una vez vistas pueden mostrarse **sin internet**. Además, al iniciar (y cada vez que cambian las rutinas, por ejemplo tras un CSV) `ImageCacheService` las **descarga de fondo** con el mismo orden directo ↔ proxy, sin pedir permisos de almacenamiento. Es caché temporal: el sistema puede limpiarla y **no cambia el CSV ni el flujo por URL** (las fotos siguen siendo URLs; no se suben ni se guardan como archivos propios).
-
-El proxy por defecto es `https://wsrv.nl/?url=` y se configura en `lib/utils/image_url.dart` con la variable `imageProxyBaseUrl`. Para usar un **proxy propio** (recomendado si querés evitar depender de un servicio público), cambiá ese valor por el de tu servicio; debe aceptar la URL destino codificada en el parámetro `url` (por ejemplo `https://images.midominio.com/?url=`). Los hosts conocidos con CORS (Unsplash, Picsum, etc.) y las rutas locales nunca se reenvían.
-
-Si vas a montar tu propio proxy, necesitás HTTPS, una lista blanca de hosts permitidos (para evitar abusos tipo SSRF), límite de tráfico y caché. El CSV de ejemplo usa imágenes de Wikimedia; también podés descargarlas y ponerlas como recursos locales para no depender de ningún proxy.
-
-## Android: pantalla apagada, segundo plano y permisos
-
-El reproductor adquiere un **wake lock parcial** (`PowerManager.PARTIAL_WAKE_LOCK`)
-mientras el workout está en curso. Eso mantiene la CPU activa para que los
-temporizadores y los pitidos sigan funcionando **con la pantalla apagada** o con
-la app en segundo plano, sin obligar a mantener la pantalla encendida. Se libera
-al pausar, al salir, al terminar el workout o al destruir la actividad.
-
-Se implementa con un `MethodChannel` (`com.frecuenza.workout/wakelock`) registrado
-en `MainActivity.kt`, con un servicio `NoOp` en Web/tests.
-
-### Controles en la pantalla bloqueada
-
-Mientras el workout está activo, `WorkoutPlayerService` muestra una notificación
-de primer plano con **Anterior / Pausar-Reanudar / Siguiente** y registra una
-`MediaSession`, por lo que los botones también aparecen en el widget de medios
-de la pantalla bloqueada. Los botones ejecutan las mismas acciones que los de la
-UI (`_anterior`, `_togglePausa` y `_siguiente`). Si estás en preparación o en un
-descanso, **Siguiente salta ese descanso** y entra en la rutina, en vez de
-reiniciar la cuenta del descanso. **Anterior** retrocede entre instrucciones y,
-desde el primer paso, vuelve al descanso previo (o a la preparación si es la
-primera rutina). La notificación se actualiza con
-el nombre del workout y el paso actual, y se retira al salir o terminar.
-
-Como la MediaSession expone `play` / `pause` / `stop`, también podés usar
-**Google Assistant** mientras el workout está activo: por ejemplo *"Hey Google,
-pausa el workout"* / *"reanuda el workout"* (en inglés, *"stop"* y *"start"*
-también se traducen a esas acciones). `stop` **pausa** y conserva el avance; no
-cierra la sesión. No hace falta permiso de micrófono: es el Assistant quien
-interpreta la frase y envía la acción multimedia a la app. Las órdenes solo funcionan con la
-notificación activa (permiso `POST_NOTIFICATIONS` concedido).
-
-Android 13+ exige permiso para mostrar notificaciones: la primera vez que se
-inicia un workout se pide `POST_NOTIFICATIONS`. Si se rechaza, el entrenamiento
-sigue funcionando (incluido el wake lock), pero no habrá controles en la pantalla
-bloqueada hasta habilitar las notificaciones desde Ajustes.
-
-Permisos declarados en `android/app/src/main/AndroidManifest.xml`:
-
-| Permiso | Motivo |
-| --- | --- |
-| `android.permission.INTERNET` | Cargar fotos remotas y el proxy de imágenes en builds release. |
-| `android.permission.WAKE_LOCK` | Mantener la cuenta activa con la pantalla apagada. Es un permiso *normal*: no se solicita en runtime. |
-| `android.permission.POST_NOTIFICATIONS` | Mostrar la notificación con los controles (se pide en runtime en Android 13+). |
-| `android.permission.FOREGROUND_SERVICE` | Ejecutar el servicio del reproductor. |
-| `android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Tipo de foreground service para el reproductor en Android 14+. |
-
-**No se declaran permisos de almacenamiento** (`READ_EXTERNAL_STORAGE`,
-`WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`). La importación de CSV usa
-el *Storage Access Framework* de `file_picker`, que no requiere permisos de
-archivos y es lo que Google Play recomienda.
-
-Antes de publicar en Google Play también hay que:
-
-1. Reemplazar el `applicationId` `com.frecuenza.workout` por un identificador propio.
-2. Configurar un *signing config* de release con una clave de upload real (hoy se
-   reutiliza la clave de debug, que Play no acepta).
-3. Generar un AAB (`flutter build appbundle`) y completar la ficha de la tienda.
-
-## Dependencias principales
-
-- `provider` — manejo de estado (`ChangeNotifier` + `Consumer`).
-- `shared_preferences` — persistencia local.
-- `flutter_markdown` — renderizado de Markdown.
-- `flutter_tts` — lectura en voz alta del sistema.
-- `audioplayers` — pitidos de aviso y fin generados como WAV en código.
-- `file_picker` — selección de archivos CSV en Web y Android.
-
-## Comandos útiles
+### Tests and analysis
 
 ```bash
-flutter pub get          # Instalar dependencias
-flutter analyze          # Analizar el código
-flutter build web        # Compilar para web
-flutter build apk        # Compilar APK de Android
-flutter clean            # Limpiar artefactos de build
+flutter test
+flutter analyze
 ```
 
-## Repositorio
+### Release signing and builds
 
-`git@gitlab.com:tool-a/rutina-workout.git`
+Signing credentials are read from environment variables or from `android/key.properties` (ignored by Git — never commit keystores or passwords):
+
+- `ANDROID_KEYSTORE_PATH` / `storeFile`
+- `ANDROID_KEYSTORE_PASSWORD` / `storePassword`
+- `ANDROID_KEY_ALIAS` / `keyAlias`
+- `ANDROID_KEY_PASSWORD` / `keyPassword`
+
+Build a signed APK for direct distribution and print its SHA-256 and certificate fingerprint:
+
+```bash
+./tool/build_release_apk.sh
+```
+
+Or build directly:
+
+```bash
+flutter build apk --release
+```
+
+Build an Android App Bundle (AAB) for Google Play:
+
+```bash
+flutter build appbundle --release
+```
+
+Generated artifacts:
+
+- APK: `build/app/outputs/flutter-apk/app-release.apk`
+- AAB: `build/app/outputs/bundle/release/app-release.aab`
+
+Optional update checks use a JSON manifest (see [`tool/update.json.example`](tool/update.json.example)); the app only opens the download URL in the browser and never installs an APK silently. URLs can be configured at build time with `--dart-define`:
+
+- `APP_UPDATE_MANIFEST_URL`
+- `APP_WEBSITE_URL`
+- `APP_PRIVACY_POLICY_URL`
+- `APP_SIGNING_CERT_SHA256`
+
+## Project structure
+
+```text
+lib/
+├── main.dart                  # App bootstrap and providers
+├── app_info.dart              # Version and configurable URLs
+├── models/                    # Rutina, Workout, Instruccion, progress, stats
+├── services/                  # Local persistence, CSV import, TTS, audio, cache, updates
+├── screens/                   # Plan, Workouts, Routines, Player, Stats, Settings, About
+├── widgets/                   # Cached remote image with proxy fallback
+└── utils/                     # Theme colors, duration helpers, URL/name helpers
+examples/
+└── rutinas_yoga_basicas.csv   # Ready-to-import starter yoga plan
+tool/
+├── build_release_apk.sh       # Signed APK build + SHA-256 + cert info
+└── update.json.example        # Update manifest example
+```
+
+## Data, privacy, and permissions
+
+- All user content is stored locally on the device/browser using `shared_preferences`; there is no synchronization between devices. Clearing app data resets the content.
+- No account, backend, ads, or analytics are included.
+- Remote routine images are fetched over HTTPS and cached locally (up to 1000 images for 30 days). A public image proxy (`wsrv.nl`) is used as a fallback for hosts with CORS or rate-limit issues; the proxy base URL is configurable in `lib/utils/image_url.dart`.
+- Android permissions: `INTERNET` (remote photos), `WAKE_LOCK` (keep timing while the screen is off), `POST_NOTIFICATIONS` (lock-screen media controls, requested at runtime on Android 13+), `FOREGROUND_SERVICE`, and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`.
+- No storage permissions are requested; CSV files are selected through the system file picker.
+- Cleartext HTTP traffic is disabled in release builds.
+
+## License
+
+No license file has been added to this repository yet. Contact the repository owner before reusing or redistributing the code.
+
+## Repository
+
+- GitLab: <https://gitlab.com/tool-a/rutina-workout>
