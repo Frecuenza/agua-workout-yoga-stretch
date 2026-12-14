@@ -41,12 +41,15 @@ class WorkoutPlayerService : Service() {
     }
 
     private lateinit var mediaSession: MediaSessionCompat
-    private var title = "Workout"
+    private lateinit var defaultTitle: String
+    private var title = ""
     private var subtitle = ""
     private var playing = false
 
     override fun onCreate() {
         super.onCreate()
+        defaultTitle = getString(R.string.workout_default_title)
+        title = defaultTitle
         crearCanal()
         mediaSession = MediaSessionCompat(this, "WorkoutPlayer").apply {
             setFlags(
@@ -89,7 +92,7 @@ class WorkoutPlayerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                title = intent.getStringExtra(EXTRA_TITLE) ?: "Workout"
+                title = intent.getStringExtra(EXTRA_TITLE) ?: defaultTitle
                 subtitle = intent.getStringExtra(EXTRA_SUBTITLE) ?: ""
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, false)
                 iniciarPrimerPlano()
@@ -154,10 +157,10 @@ class WorkoutPlayerService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val canal = NotificationChannel(
                 CHANNEL_ID,
-                "Reproductor de workout",
+                getString(R.string.workout_notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Controles del entrenamiento en la pantalla bloqueada"
+                description = getString(R.string.workout_notification_channel_description)
                 setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
@@ -188,7 +191,9 @@ class WorkoutPlayerService : Service() {
 
     private fun construirNotificacion(): android.app.Notification {
         val playPauseIcon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
-        val playPauseAccion = if (playing) "Pausar" else "Reanudar"
+        val playPauseAccion = getString(
+            if (playing) R.string.workout_action_pause else R.string.workout_action_resume,
+        )
         val playPauseIntent =
             pendingIntent(if (playing) ACTION_PAUSE else ACTION_PLAY, 2)
 
@@ -206,11 +211,15 @@ class WorkoutPlayerService : Service() {
             )
             .addAction(
                 R.drawable.ic_skip_previous,
-                "Anterior",
+                getString(R.string.workout_action_previous),
                 pendingIntent(ACTION_PREVIOUS, 1),
             )
             .addAction(playPauseIcon, playPauseAccion, playPauseIntent)
-            .addAction(R.drawable.ic_skip_next, "Siguiente", pendingIntent(ACTION_NEXT, 3))
+            .addAction(
+                R.drawable.ic_skip_next,
+                getString(R.string.workout_action_next),
+                pendingIntent(ACTION_NEXT, 3),
+            )
             .build()
     }
 

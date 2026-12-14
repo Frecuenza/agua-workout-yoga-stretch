@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workout_notification_channel_name">Workout player</string>
+    <string name="workout_notification_channel_description">Workout controls on the lock screen</string>
+    <string name="workout_action_pause">Pause</string>
+    <string name="workout_action_resume">Resume</string>
+    <string name="workout_action_previous">Previous</string>
+    <string name="workout_action_next">Next</string>
+    <string name="workout_default_title">Workout</string>
+</resources>

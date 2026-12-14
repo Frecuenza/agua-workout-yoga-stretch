@@ -9,6 +9,8 @@ import '../utils/colores_tema.dart';
 import '../utils/duracion_workout.dart';
 import 'todo_list_screen.dart';
 import 'workout_form_screen.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/locale_service.dart';
 import 'workout_player_screen.dart';
 
 class WorkoutListScreen extends StatelessWidget {
@@ -18,7 +20,7 @@ class WorkoutListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Workouts'),
+        title: Text(context.tr('workouts_title')),
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
       ),
@@ -26,7 +28,7 @@ class WorkoutListScreen extends StatelessWidget {
         builder: (context, service, rutinasService, config, todos, child) {
           final workouts = service.workouts;
           if (workouts.isEmpty) {
-            return const Center(child: Text('No hay workouts. ¡Crea uno!'));
+            return Center(child: Text(context.tr('no_workouts')));
           }
           return ReorderableListView.builder(
             padding: const EdgeInsets.all(16),
@@ -56,13 +58,13 @@ class WorkoutListScreen extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   padding: const EdgeInsets.only(left: 20),
                   color: const Color(0xFF6B8E5A),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.checklist, color: Colors.white),
-                      SizedBox(width: 8),
+                      const Icon(Icons.checklist, color: Colors.white),
+                      const SizedBox(width: 8),
                       Text(
-                        'Plan',
-                        style: TextStyle(
+                        context.tr('plan_chip'),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                         ),
@@ -85,15 +87,17 @@ class WorkoutListScreen extends StatelessWidget {
                     context: context,
                     builder: (context) {
                       return AlertDialog(
-                        title: const Text('Eliminar workout'),
+                        title: Text(context.tr('delete_workout')),
                         content: Text(
-                          '¿Eliminar "${w.nombre}"? Se quitará de la lista; '
-                          'las rutinas que contenía no se borrarán.',
+                          context.tr(
+                            'delete_workout_confirm',
+                            params: {'name': w.nombre},
+                          ),
                         ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('Cancelar'),
+                            child: Text(context.tr('cancel')),
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(
@@ -102,7 +106,7 @@ class WorkoutListScreen extends StatelessWidget {
                                   .error,
                             ),
                             onPressed: () => Navigator.pop(context, true),
-                            child: const Text('Eliminar'),
+                            child: Text(context.tr('delete')),
                           ),
                         ],
                       );
@@ -165,8 +169,8 @@ class WorkoutListScreen extends StatelessWidget {
                       ],
                     ),
                     subtitle: Text(
-                      '${w.rutinaIds.length} rut · '
-                      '${formatearDuracionTotal(totalSegundos)}'
+                      '${context.tr('routine_count_short', params: {'n': '${w.rutinaIds.length}'})} · '
+                      '${formatearDuracionTotal(totalSegundos, lang: context.read<LocaleService>().language)}'
                       '${w.descripcion != null && w.descripcion!.isNotEmpty ? ' · ${w.descripcion}' : ''}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -177,7 +181,7 @@ class WorkoutListScreen extends StatelessWidget {
                         color: Color(0xFF6B8E5A),
                         size: 32,
                       ),
-                      tooltip: 'Iniciar workout',
+                      tooltip: context.tr('start_workout_tooltip'),
                       onPressed: w.rutinaIds.isEmpty
                           ? null
                           : () {

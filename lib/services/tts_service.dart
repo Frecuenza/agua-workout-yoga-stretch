@@ -3,18 +3,24 @@ import 'dart:ui';
 
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../l10n/locale_service.dart';
 import 'config_service.dart';
 
 /// Lectura en voz alta usando el motor del sistema (normalmente Google TTS)
-/// y el idioma del dispositivo, detectado automáticamente.
+/// y el idioma seleccionado en la app (o el del sistema como fallback).
 class TtsService {
   final FlutterTts _tts = FlutterTts();
   final ConfigService? _config;
+  final LocaleService? _localeService;
   bool _inicializado = false;
   double _velocidadAplicada = 1.0;
+  String? _idiomaAplicado;
 
-  TtsService({ConfigService? config}) : _config = config {
+  TtsService({ConfigService? config, LocaleService? localeService})
+    : _config = config,
+      _localeService = localeService {
     _config?.addListener(_onConfigCambio);
+    _localeService?.addListener(_onLocaleCambio);
   }
 
   double get _velocidadVoz => _config?.velocidadVoz ?? 1.0;
@@ -28,6 +34,12 @@ class TtsService {
     _tts.setSpeechRate(nueva).catchError((dynamic _) {});
   }
 
+  /// Si el usuario cambia el idioma de la app, la voz cambia en caliente.
+  void _onLocaleCambio() {
+    if (!_inicializado) return;
+    _aplicarIdioma().catchError((dynamic _) {});
+  }
+
   Future<void> initialize() async {
     if (_inicializado) return;
     try {
@@ -35,21 +47,23 @@ class TtsService {
       await _tts.setSpeechRate(_velocidadAplicada);
       await _tts.setVolume(1.0);
       await _tts.setPitch(1.0);
-      await _aplicarIdiomaDelDispositivo();
+      await _aplicarIdioma();
       _inicializado = true;
     } catch (_) {
       // Si el motor no está disponible, la app sigue funcionando sin voz.
     }
   }
 
-  /// Detecta el locale del dispositivo y elige un idioma disponible de esa
-  /// lengua (por ejemplo `es-AR`, `es-ES` o simplemente `es`).
-  Future<void> _aplicarIdiomaDelDispositivo() async {
-    final locale = PlatformDispatcher.instance.locale;
+  /// Usa el idioma efectivo de la app. Si no hay LocaleService (tests viejos),
+  /// cae al locale del dispositivo.
+  Future<void> _aplicarIdioma() async {
+    final locale = _localeService?.locale ?? PlatformDispatcher.instance.locale;
     final base = locale.languageCode.toLowerCase();
     if (base.isEmpty) return;
     final pais = locale.countryCode?.toLowerCase() ?? '';
-    var elegido = base;
+    // Prefer the explicit TTS locale from LocaleService when available.
+    final preferido = _localeService?.ttsLocale;
+    var elegido = preferido ?? (pais.isNotEmpty ? '$base-$pais' : base);
 
     try {
       final dynamic respuesta = await _tts.getLanguages;
@@ -60,18 +74,31 @@ class TtsService {
               .toList() ??
           <String>[];
 
-      if (pais.isNotEmpty && idiomas.contains('$base-$pais')) {
-        elegido = '$base-$pais';
-      } else {
+      String? match(String candidate) {
+        final c = candidate.toLowerCase();
+        if (idiomas.contains(c)) return c;
         final variantes = idiomas.where((l) => l.startsWith('$base-')).toList();
-        if (variantes.isNotEmpty) elegido = variantes.first;
+        if (pais.isNotEmpty && idiomas.contains('$base-$pais')) {
+          return '$base-$pais';
+        }
+        if (variantes.isNotEmpty) return variantes.first;
+        if (idiomas.contains(base)) return base;
+        return null;
       }
+
+      elegido =
+          match(preferido ?? '') ??
+          match('$base-$pais') ??
+          match(base) ??
+          elegido;
     } catch (_) {
-      // Si no se pueden consultar los idiomas, se usa el código base.
+      // Si no se pueden consultar los idiomas, se usa el preferido/base.
     }
 
+    if (_idiomaAplicado == elegido) return;
     try {
       await _tts.setLanguage(elegido);
+      _idiomaAplicado = elegido;
     } catch (_) {}
   }
 
@@ -86,7 +113,7 @@ class TtsService {
     try {
       // En Web las voces pueden cargarse recién tras la interacción del usuario,
       // por eso se vuelve a aplicar el idioma justo antes de hablar.
-      await _aplicarIdiomaDelDispositivo();
+      await _aplicarIdioma();
       if (modo == ModoLecturaVoz.titulo || modo == ModoLecturaVoz.ambos) {
         await _tts.speak(titulo);
       }
@@ -115,7 +142,7 @@ class TtsService {
     try {
       await detener();
       // En Web las voces pueden cargarse tarde: se reaplica el idioma.
-      await _aplicarIdiomaDelDispositivo();
+      await _aplicarIdioma();
       await _tts.awaitSpeakCompletion(true);
       final habla = _tts.speak(mensaje).then((_) {}).catchError((dynamic _) {});
 

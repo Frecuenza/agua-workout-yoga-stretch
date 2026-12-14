@@ -9,6 +9,8 @@ import '../services/config_service.dart';
 import '../services/theme_service.dart';
 import '../services/update_service.dart';
 import 'about_screen.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/locale_service.dart';
 import 'import_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -22,26 +24,26 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Descanso entre rutinas'),
+          title: Text(context.tr('rest_dialog_title')),
           content: TextField(
             controller: controller,
             keyboardType: TextInputType.number,
             autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Segundos',
-              suffixText: 'seg',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('rest_seconds_label'),
+              suffixText: context.tr('seconds_short'),
+              border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) => _guardar(context, config, controller.text),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
+              child: Text(context.tr('cancel')),
             ),
             FilledButton(
               onPressed: () => _guardar(context, config, controller.text),
-              child: const Text('Guardar'),
+              child: Text(context.tr('save')),
             ),
           ],
         );
@@ -57,15 +59,15 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Intervalo de repeticiones'),
+          title: Text(context.tr('interval_dialog_title')),
           content: TextField(
             controller: controller,
             keyboardType: TextInputType.number,
             autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Segundos entre repeticiones',
-              suffixText: 'seg',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('interval_seconds_label'),
+              suffixText: context.tr('seconds_short'),
+              border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) =>
                 _guardarIntervalo(context, config, controller.text),
@@ -73,12 +75,12 @@ class SettingsScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
+              child: Text(context.tr('cancel')),
             ),
             FilledButton(
               onPressed: () =>
                   _guardarIntervalo(context, config, controller.text),
-              child: const Text('Guardar'),
+              child: Text(context.tr('save')),
             ),
           ],
         );
@@ -102,15 +104,15 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Segundos de conteo'),
+          title: Text(context.tr('countdown_dialog_title')),
           content: TextField(
             controller: controller,
             keyboardType: TextInputType.number,
             autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Avisar cuando queden',
-              suffixText: 'seg',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('countdown_label'),
+              suffixText: context.tr('seconds_short'),
+              border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) =>
                 _guardarConteo(context, config, controller.text),
@@ -118,11 +120,11 @@ class SettingsScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
+              child: Text(context.tr('cancel')),
             ),
             FilledButton(
               onPressed: () => _guardarConteo(context, config, controller.text),
-              child: const Text('Guardar'),
+              child: Text(context.tr('save')),
             ),
           ],
         );
@@ -145,16 +147,18 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Lectura en voz alta'),
+          title: Text(context.tr('voice_dialog_title')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Qué se lee en preparación y descansos:'),
+              Text(context.tr('voice_dialog_sub')),
               const SizedBox(height: 8),
               for (final modo in ModoLecturaVoz.values)
                 RadioListTile<ModoLecturaVoz>(
-                  title: Text(modo.etiqueta),
+                  title: Text(
+                    modo.etiqueta(context.read<LocaleService>().language),
+                  ),
                   value: modo,
                   groupValue: config.modoLecturaVoz,
                   onChanged: (value) {
@@ -167,7 +171,7 @@ class SettingsScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
+              child: Text(context.tr('cancel')),
             ),
           ],
         );
@@ -184,15 +188,15 @@ class SettingsScreen extends StatelessWidget {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: const Text('Detalle de las instrucciones'),
+              title: Text(context.tr('instruction_detail_title')),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Cuando «Leer instrucciones» está activo:'),
+                  Text(context.tr('instruction_detail_sub')),
                   SwitchListTile(
-                    title: const Text('Decir repeticiones'),
-                    subtitle: const Text('Ej.: «Inhala, 5 repeticiones»'),
+                    title: Text(context.tr('say_repetitions')),
+                    subtitle: Text(context.tr('say_repetitions_sub')),
                     value: repeticiones,
                     onChanged: (value) {
                       setState(() => repeticiones = value);
@@ -200,23 +204,21 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
                   SwitchListTile(
-                    title: const Text('Decir segundos'),
-                    subtitle: const Text('Ej.: «Inhala, 30 segundos»'),
+                    title: Text(context.tr('say_seconds')),
+                    subtitle: Text(context.tr('say_seconds_sub')),
                     value: segundos,
                     onChanged: (value) {
                       setState(() => segundos = value);
                       config.setDecirSegundos(value);
                     },
                   ),
-                  const Text(
-                    'Si ambos están apagados, solo se lee el texto del paso.',
-                  ),
+                  Text(context.tr('instruction_detail_hint')),
                 ],
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Listo'),
+                  child: Text(context.tr('ready')),
                 ),
               ],
             );
@@ -234,7 +236,7 @@ class SettingsScreen extends StatelessWidget {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: const Text('Velocidad de la voz'),
+              title: Text(context.tr('voice_speed_dialog_title')),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -250,8 +252,8 @@ class SettingsScreen extends StatelessWidget {
                     label: '${valor.toStringAsFixed(1)}×',
                     onChanged: (nuevo) => setState(() => valor = nuevo),
                   ),
-                  const Text(
-                    '1.0× es la velocidad normal. Menos es más lento.',
+                  Text(
+                    context.tr('voice_speed_hint'),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -259,14 +261,14 @@ class SettingsScreen extends StatelessWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar'),
+                  child: Text(context.tr('cancel')),
                 ),
                 FilledButton(
                   onPressed: () {
                     config.setVelocidadVoz(valor);
                     Navigator.pop(context);
                   },
-                  child: const Text('Guardar'),
+                  child: Text(context.tr('save')),
                 ),
               ],
             );
@@ -286,7 +288,7 @@ class SettingsScreen extends StatelessWidget {
     final config = context.read<AppConfigService>();
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text('Buscando actualización...')),
+      SnackBar(content: Text(context.tr('checking_update'))),
     );
     final service = UpdateService();
     final info = await service.check(manifestUrl: config.updateManifestUrl);
@@ -294,32 +296,32 @@ class SettingsScreen extends StatelessWidget {
     messenger.hideCurrentSnackBar();
     if (!context.mounted) return;
     if (info == null) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('No hay actualizaciones disponibles.')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(context.tr('no_updates'))));
       return;
     }
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Actualización disponible: ${info.versionName}'),
+        title: Text(
+          context.tr('update_available', params: {'version': info.versionName}),
+        ),
         content: SelectableText(
-          'Versión actual: ${AppInfo.versionName} (${AppInfo.versionCode})\n'
-          'Nueva versión: ${info.versionName} (${info.versionCode})\n\n'
-          '${info.notes.isEmpty ? 'Sin notas.' : info.notes}'
+          '${context.tr('update_current_version', params: {'version': AppInfo.versionName, 'code': '${AppInfo.versionCode}'})}\n'
+          '${context.tr('update_new_version', params: {'version': info.versionName, 'code': '${info.versionCode}'})}\n\n'
+          '${info.notes.isEmpty ? context.tr('no_notes') : info.notes}'
           '${info.sha256.isEmpty ? '' : '\n\nSHA-256 APK: ${info.sha256}'}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Después'),
+            child: Text(context.tr('update_later')),
           ),
           FilledButton(
             onPressed: () async {
               Navigator.pop(context);
               await _abrirUrl(context, info.apkUrl);
             },
-            child: const Text('Descargar'),
+            child: Text(context.tr('download')),
           ),
         ],
       ),
@@ -332,7 +334,7 @@ class SettingsScreen extends StatelessWidget {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https') {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('URL de descarga no válida.')),
+        SnackBar(content: Text(context.tr('invalid_download_url'))),
       );
       return;
     }
@@ -341,25 +343,75 @@ class SettingsScreen extends StatelessWidget {
       if (ok == true) return;
     } catch (_) {}
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('No se pudo abrir: $url')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.tr('could_not_open_url', params: {'url': url})),
+      ),
+    );
+  }
+
+  void _editarIdioma(BuildContext context, LocaleService localeService) {
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(context.tr('language_dialog_title')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final option in AppLanguageOption.values)
+                RadioListTile<AppLanguageOption>(
+                  title: Text(option.label(localeService.language)),
+                  value: option,
+                  groupValue: localeService.option,
+                  onChanged: (value) {
+                    if (value != null) {
+                      localeService.setOption(value);
+                    }
+                    Navigator.pop(context);
+                  },
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(context.tr('cancel')),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Configuración'),
+        title: Text(context.tr('settings_title')),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Consumer<LocaleService>(
+            builder: (context, localeService, _) {
+              return ListTile(
+                leading: const Icon(Icons.language),
+                title: Text(context.tr('language')),
+                subtitle: Text(
+                  localeService.option.label(localeService.language),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _editarIdioma(context, localeService),
+              );
+            },
+          ),
           Consumer<ThemeService>(
             builder: (context, theme, _) {
               return SwitchListTile(
-                title: const Text('Modo noche'),
-                subtitle: const Text('Activa el tema oscuro de la app'),
+                title: Text(context.tr('dark_mode')),
+                subtitle: Text(context.tr('dark_mode_sub')),
                 secondary: const Icon(Icons.dark_mode),
                 value: theme.modoNoche,
                 onChanged: (value) => theme.setModoNoche(value),
@@ -370,9 +422,12 @@ class SettingsScreen extends StatelessWidget {
             builder: (context, config, _) {
               return ListTile(
                 leading: const Icon(Icons.self_improvement),
-                title: const Text('Descanso entre rutinas'),
+                title: Text(context.tr('rest_between_routines')),
                 subtitle: Text(
-                  'Valor global por defecto: ${config.descansoGlobalSegundos} seg',
+                  context.tr(
+                    'rest_default_value',
+                    params: {'n': '${config.descansoGlobalSegundos}'},
+                  ),
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarDescanso(context, config),
@@ -383,10 +438,12 @@ class SettingsScreen extends StatelessWidget {
             builder: (context, config, _) {
               return ListTile(
                 leading: const Icon(Icons.repeat),
-                title: const Text('Intervalo de repeticiones'),
+                title: Text(context.tr('repetition_interval')),
                 subtitle: Text(
-                  'Cada ${config.intervaloRepeticiones} seg: instrucciones y '
-                  'rutinas por repeticiones',
+                  context.tr(
+                    'repetition_interval_value',
+                    params: {'n': '${config.intervaloRepeticiones}'},
+                  ),
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarIntervalo(context, config),
@@ -397,10 +454,12 @@ class SettingsScreen extends StatelessWidget {
             builder: (context, config, _) {
               return ListTile(
                 leading: const Icon(Icons.countertops),
-                title: const Text('Segundos de conteo'),
+                title: Text(context.tr('countdown_seconds')),
                 subtitle: Text(
-                  'Aviso a ${config.segundosConteo} seg del final '
-                  '(instrucciones, rutinas, preparación y descansos)',
+                  context.tr(
+                    'countdown_seconds_value',
+                    params: {'n': '${config.segundosConteo}'},
+                  ),
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarConteo(context, config),
@@ -411,8 +470,12 @@ class SettingsScreen extends StatelessWidget {
             builder: (context, config, _) {
               return ListTile(
                 leading: const Icon(Icons.record_voice_over),
-                title: const Text('Lectura en voz alta'),
-                subtitle: Text(config.modoLecturaVoz.etiqueta),
+                title: Text(context.tr('voice_reading')),
+                subtitle: Text(
+                  config.modoLecturaVoz.etiqueta(
+                    context.read<LocaleService>().language,
+                  ),
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _editarLecturaVoz(context, config),
               );
@@ -422,8 +485,8 @@ class SettingsScreen extends StatelessWidget {
             builder: (context, config, _) {
               return SwitchListTile(
                 secondary: const Icon(Icons.volume_up),
-                title: const Text('Leer instrucciones'),
-                subtitle: const Text('Lee el texto de cada paso al iniciarlo'),
+                title: Text(context.tr('read_instructions')),
+                subtitle: Text(context.tr('read_instructions_sub')),
                 value: config.leerInstrucciones,
                 onChanged: (value) => config.setLeerInstrucciones(value),
               );
@@ -432,15 +495,22 @@ class SettingsScreen extends StatelessWidget {
           Consumer<ConfigService>(
             builder: (context, config, _) {
               final detalles = <String>[];
-              if (config.decirRepeticiones) detalles.add('repeticiones');
-              if (config.decirSegundos) detalles.add('segundos');
+              if (config.decirRepeticiones) {
+                detalles.add(context.tr('detail_word_reps'));
+              }
+              if (config.decirSegundos) {
+                detalles.add(context.tr('detail_word_seconds'));
+              }
               return ListTile(
                 leading: const Icon(Icons.text_fields),
-                title: const Text('Detalle de las instrucciones'),
+                title: Text(context.tr('instruction_detail')),
                 subtitle: Text(
                   detalles.isEmpty
-                      ? 'Solo el texto de cada paso'
-                      : 'Decir ${detalles.join(' y ')}',
+                      ? context.tr('detail_only_text')
+                      : context.tr(
+                          'detail_say',
+                          params: {'items': detalles.join(' y ')},
+                        ),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _editarDetalleInstrucciones(context, config),
@@ -451,10 +521,12 @@ class SettingsScreen extends StatelessWidget {
             builder: (context, config, _) {
               return ListTile(
                 leading: const Icon(Icons.speed),
-                title: const Text('Velocidad de la voz'),
+                title: Text(context.tr('voice_speed')),
                 subtitle: Text(
-                  '${config.velocidadVoz.toStringAsFixed(1)}× '
-                  '(preparación, descansos e instrucciones)',
+                  context.tr(
+                    'voice_speed_subtitle',
+                    params: {'n': config.velocidadVoz.toStringAsFixed(1)},
+                  ),
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editarVelocidadVoz(context, config),
@@ -464,8 +536,8 @@ class SettingsScreen extends StatelessWidget {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.upload_file),
-            title: const Text('Importar rutinas (CSV)'),
-            subtitle: const Text('Carga masiva y vínculo con workouts'),
+            title: Text(context.tr('import_routines_csv')),
+            subtitle: Text(context.tr('import_routines_csv_sub')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(
               context,
@@ -475,15 +547,15 @@ class SettingsScreen extends StatelessWidget {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.system_update),
-            title: const Text('Buscar actualización'),
-            subtitle: const Text('Comprueba si hay una versión nueva'),
+            title: Text(context.tr('check_update')),
+            subtitle: Text(context.tr('check_update_sub')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _buscarActualizacion(context),
           ),
           ListTile(
             leading: const Icon(Icons.info_outline),
-            title: const Text('Acerca de'),
-            subtitle: const Text('Versión, web, privacidad y licencias'),
+            title: Text(context.tr('about')),
+            subtitle: Text(context.tr('about_sub')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(
               context,

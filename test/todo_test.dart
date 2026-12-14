@@ -12,11 +12,13 @@ import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/todo_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
+import 'test_locale.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('swipe derecha en workout lo agrega a una lista', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     final workouts = WorkoutService();
     await workouts.ready;
     await workouts.addWorkout(Workout(id: 'w1', nombre: 'Piernas'));
@@ -30,6 +32,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
           ChangeNotifierProvider.value(value: workouts),
           ChangeNotifierProvider.value(value: rutinas),
           ChangeNotifierProvider.value(value: config),
@@ -55,7 +58,7 @@ void main() {
   testWidgets('Plan agrupa por lista y permite iniciar el workout', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     final workouts = WorkoutService();
     await workouts.ready;
     await workouts.addWorkout(
@@ -75,6 +78,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
           ChangeNotifierProvider.value(value: workouts),
           ChangeNotifierProvider.value(value: rutinas),
           ChangeNotifierProvider.value(value: config),
@@ -91,7 +95,7 @@ void main() {
   });
 
   test('reorderListas cambia el orden de los planes', () async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     final todos = TodoService();
     await todos.ready;
     await todos.agregar(TodoItem(id: '1', workoutId: 'w1', lista: 'Lunes'));

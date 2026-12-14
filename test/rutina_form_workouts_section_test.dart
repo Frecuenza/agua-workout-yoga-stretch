@@ -7,12 +7,14 @@ import 'package:yoga_app/screens/rutina_form_screen.dart';
 import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
+import 'test_locale.dart';
+
 Future<void> _pumpForm(WidgetTester tester, {Rutina? rutina}) async {
   // El formulario usa ListView (children perezosos): agrandar el viewport
   // permite verificar también los widgets que quedan por debajo del pliegue.
   await tester.binding.setSurfaceSize(const Size(1000, 4000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
   final workouts = WorkoutService();
   await workouts.ready;
   final rutinas = RutinaService();
@@ -21,6 +23,7 @@ Future<void> _pumpForm(WidgetTester tester, {Rutina? rutina}) async {
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => testLocaleService()),
         ChangeNotifierProvider.value(value: workouts),
         ChangeNotifierProvider.value(value: rutinas),
       ],

@@ -1,15 +1,30 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/app_strings.dart';
+
 /// Qué se lee en voz alta durante la preparación y los descansos.
 enum ModoLecturaVoz { ninguno, titulo, descripcion, ambos }
 
 extension ModoLecturaVozExtension on ModoLecturaVoz {
-  String get etiqueta => switch (this) {
-    ModoLecturaVoz.ninguno => 'Ninguno',
-    ModoLecturaVoz.titulo => 'Solo título',
-    ModoLecturaVoz.descripcion => 'Solo descripción',
-    ModoLecturaVoz.ambos => 'Título y descripción',
+  /// Localized label. Falls back to Spanish when [lang] is null.
+  String etiqueta([AppLanguage? lang]) => switch (this) {
+    ModoLecturaVoz.ninguno => AppStrings.trLang(
+      lang ?? AppLanguage.es,
+      'voice_mode_none',
+    ),
+    ModoLecturaVoz.titulo => AppStrings.trLang(
+      lang ?? AppLanguage.es,
+      'voice_mode_title',
+    ),
+    ModoLecturaVoz.descripcion => AppStrings.trLang(
+      lang ?? AppLanguage.es,
+      'voice_mode_description',
+    ),
+    ModoLecturaVoz.ambos => AppStrings.trLang(
+      lang ?? AppLanguage.es,
+      'voice_mode_both',
+    ),
   };
 }
 

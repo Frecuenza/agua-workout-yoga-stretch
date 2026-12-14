@@ -1,5 +1,6 @@
 import '../models/rutina.dart';
 import '../models/workout.dart';
+import '../l10n/app_strings.dart';
 
 /// Segundos que tarda un workout con el modo automático del reproductor.
 ///
@@ -43,7 +44,11 @@ int _segundosRutina(Rutina rutina, int intervaloRepeticiones) {
 
 /// Minutos enteros para el listado: se descartan los segundos (`125` →
 /// `2 min`, `3660` → `61 min`).
-String formatearDuracionTotal(int segundos) {
+String formatearDuracionTotal(int segundos, {AppLanguage? lang}) {
   final minutos = segundos < 0 ? 0 : segundos ~/ 60;
-  return '$minutos min';
+  return AppStrings.trLang(
+    lang ?? AppLanguage.es,
+    'minutes_short',
+    params: {'n': '$minutos'},
+  );
 }

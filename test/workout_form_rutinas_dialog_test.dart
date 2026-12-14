@@ -9,6 +9,8 @@ import 'package:yoga_app/screens/workout_form_screen.dart';
 import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
+import 'test_locale.dart';
+
 Future<WorkoutService> _pump(
   WidgetTester tester, {
   required List<Rutina> rutinas,
@@ -17,7 +19,7 @@ Future<WorkoutService> _pump(
 }) async {
   await tester.binding.setSurfaceSize(const Size(1000, 4000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
 
   final rutinaService = RutinaService();
   await rutinaService.ready;
@@ -33,6 +35,7 @@ Future<WorkoutService> _pump(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => testLocaleService()),
         ChangeNotifierProvider.value(value: rutinaService),
         ChangeNotifierProvider.value(value: workoutService),
       ],

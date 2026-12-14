@@ -6,6 +6,7 @@ import '../services/workout_service.dart';
 import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../widgets/imagen_remota.dart';
+import '../l10n/app_strings.dart';
 import 'rutina_form_screen.dart';
 
 class RutinaListScreen extends StatefulWidget {
@@ -33,13 +34,15 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text('Agregar "${r.nombre}" a workouts'),
+          title: Text(
+            context.tr('add_to_workouts', params: {'name': r.nombre}),
+          ),
           content: SizedBox(
             width: double.minPositive,
             child: Consumer<WorkoutService>(
               builder: (context, service, _) {
                 if (service.workouts.isEmpty) {
-                  return const Text('No hay workouts. Crea uno primero.');
+                  return Text(context.tr('no_workouts_create_first'));
                 }
                 return SingleChildScrollView(
                   child: Column(
@@ -62,7 +65,7 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Listo'),
+              child: Text(context.tr('ready')),
             ),
           ],
         );
@@ -101,14 +104,14 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
+              child: Text(context.tr('cancel')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.error,
               ),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Eliminar'),
+              child: Text(context.tr('delete')),
             ),
           ],
         );
@@ -134,9 +137,16 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
     if (ids.isEmpty) return;
     final confirmado = await _confirmarEliminar(
       context,
-      'Eliminar ${ids.length} ${ids.length == 1 ? 'rutina' : 'rutinas'}',
-      '¿Eliminar las rutinas seleccionadas? También se quitarán de todos '
-          'los workouts. Esta acción no se puede deshacer.',
+      context.tr(
+        'delete_routines_count',
+        params: {
+          'n': '${ids.length}',
+          'label': ids.length == 1
+              ? context.tr('routine_word')
+              : context.tr('routines_word'),
+        },
+      ),
+      context.tr('delete_selected_routines_confirm'),
     );
     if (!confirmado || !mounted) return;
     await workouts.removeRutinasEverywhere(ids);
@@ -161,9 +171,9 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
                     child: Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Filtrar por workouts',
+                            context.tr('filter_by_workouts'),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -176,21 +186,26 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                             setModalState(() => _filtrosWorkoutIds.clear());
                             setState(() {});
                           },
-                          child: const Text('Limpiar'),
+                          child: Text(context.tr('clear')),
                         ),
                       ],
                     ),
                   ),
                   if (workouts.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text('No hay workouts. Crea uno primero.'),
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(context.tr('no_workouts_create_first')),
                     )
                   else
                     ...workouts.map(
                       (w) => CheckboxListTile(
                         title: Text(w.nombre),
-                        subtitle: Text('${w.rutinaIds.length} rutinas'),
+                        subtitle: Text(
+                          context.tr(
+                            'routines_count',
+                            params: {'n': '${w.rutinaIds.length}'},
+                          ),
+                        ),
                         value: _filtrosWorkoutIds.contains(w.id),
                         onChanged: (bool? value) {
                           setModalState(() {
@@ -212,7 +227,7 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                         backgroundColor: const Color(0xFF6B8E5A),
                         minimumSize: const Size.fromHeight(48),
                       ),
-                      child: const Text('Aplicar'),
+                      child: Text(context.tr('apply')),
                     ),
                   ),
                 ],
@@ -272,7 +287,7 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                         controller: _busquedaController,
                         onChanged: (v) => setState(() => _query = v.trim()),
                         decoration: InputDecoration(
-                          hintText: 'Buscar rutina o workout...',
+                          hintText: context.tr('search_routine_or_workout'),
                           prefixIcon: const Icon(
                             Icons.search,
                             color: Color(0xFF8B7355),
@@ -303,7 +318,7 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                       child: IconButton(
                         onPressed: () => _mostrarFiltros(context, workouts),
                         icon: const Icon(Icons.filter_list),
-                        tooltip: 'Filtrar por workouts',
+                        tooltip: context.tr('filter_by_workouts'),
                         color: _filtrosWorkoutIds.isNotEmpty
                             ? const Color(0xFF6B8E5A)
                             : null,
@@ -328,8 +343,8 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                           _modoSeleccion ? Icons.close : Icons.checklist,
                         ),
                         tooltip: _modoSeleccion
-                            ? 'Cancelar selección'
-                            : 'Seleccionar rutinas',
+                            ? context.tr('cancel_selection')
+                            : context.tr('select_routines'),
                         color: _modoSeleccion ? const Color(0xFF6B8E5A) : null,
                         padding: const EdgeInsets.all(12),
                         constraints: const BoxConstraints(),
@@ -340,9 +355,9 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
               ),
               Expanded(
                 child: rutinas.isEmpty
-                    ? const Center(child: Text('No hay rutinas. ¡Crea una!'))
+                    ? Center(child: Text(context.tr('no_routines_yet')))
                     : filtradas.isEmpty
-                    ? const Center(child: Text('No se encontraron rutinas.'))
+                    ? Center(child: Text(context.tr('no_routines_found')))
                     : ReorderableListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: filtradas.length,
@@ -376,10 +391,11 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                             confirmDismiss: (_) async {
                               return _confirmarEliminar(
                                 context,
-                                'Eliminar rutina',
-                                '¿Eliminar "${r.nombre}"? También se quitará '
-                                    'de todos los workouts. Esta acción no se '
-                                    'puede deshacer.',
+                                context.tr('delete_routine'),
+                                context.tr(
+                                  'delete_routine_confirm',
+                                  params: {'name': r.nombre},
+                                ),
                               );
                             },
                             onDismissed: (_) {
@@ -440,9 +456,16 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                                 title: Text(r.nombre),
                                 subtitle: Text(
                                   [
-                                    if (r.duracion > 0) '${r.duracion} seg',
+                                    if (r.duracion > 0)
+                                      context.tr(
+                                        'seconds_chip',
+                                        params: {'n': '${r.duracion}'},
+                                      ),
                                     if (r.repeticiones > 0)
-                                      '${r.repeticiones} rep',
+                                      context.tr(
+                                        'reps_chip',
+                                        params: {'n': '${r.repeticiones}'},
+                                      ),
                                   ].join(' · '),
                                 ),
                                 trailing: !_modoSeleccion
@@ -450,7 +473,9 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                                         icon: const Icon(
                                           Icons.add_circle_outline,
                                         ),
-                                        tooltip: 'Agregar a workout',
+                                        tooltip: context.tr(
+                                          'add_to_workout_tooltip',
+                                        ),
                                         onPressed: () => _mostrarWorkouts(
                                           context,
                                           r,
@@ -493,7 +518,7 @@ class _RutinaListScreenState extends State<RutinaListScreen> {
                       context.read<WorkoutService>(),
                     ),
               icon: const Icon(Icons.delete),
-              label: const Text('Eliminar rutinas'),
+              label: Text(context.tr('delete_routines')),
             )
           : FloatingActionButton(
               backgroundColor: const Color(0xFF6B8E5A),

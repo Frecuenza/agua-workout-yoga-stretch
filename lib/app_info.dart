@@ -9,26 +9,25 @@ class AppInfo {
   static const int versionCode = 1;
 
   /// URL base configurable para servicios propios (sin implementar pagos/IA).
-  /// Cambiar por el dominio real antes de publicar.
   static const String serverBaseUrl = String.fromEnvironment(
     'APP_SERVER_BASE_URL',
-    defaultValue: 'https://example.com',
+    defaultValue: 'https://frecuenza.one',
   );
 
   /// JSON de actualización: {versionCode, versionName, apkUrl, notes, sha256}
   static const String updateManifestUrl = String.fromEnvironment(
     'APP_UPDATE_MANIFEST_URL',
-    defaultValue: 'https://example.com/workout-app/update.json',
+    defaultValue: 'https://raw.githubusercontent.com/Frecuenza/workout-yoga-stretch/main/update.json',
   );
 
   static const String websiteUrl = String.fromEnvironment(
     'APP_WEBSITE_URL',
-    defaultValue: 'https://example.com/workout-app',
+    defaultValue: 'https://frecuenza.one',
   );
 
   static const String privacyPolicyUrl = String.fromEnvironment(
     'APP_PRIVACY_POLICY_URL',
-    defaultValue: 'https://example.com/workout-app/privacy',
+    defaultValue: 'https://frecuenza.one/privacy',
   );
 
   /// Firma SHA-256 esperada del certificado (pin informativo; no bloquea).

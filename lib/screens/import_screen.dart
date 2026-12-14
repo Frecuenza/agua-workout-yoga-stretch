@@ -4,6 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_strings.dart';
+import '../l10n/locale_service.dart';
 import '../services/csv_import_service.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
@@ -46,23 +48,19 @@ class _ImportScreenState extends State<ImportScreen> {
           context: context,
           builder: (context) {
             return AlertDialog(
-              title: const Text('Borrar rutinas existentes'),
-              content: const Text(
-                'Se eliminarán TODAS las rutinas actuales y se desvincularán '
-                'de los workouts antes de importar. Los workouts se conservan. '
-                'Esta acción no se puede deshacer.',
-              ),
+              title: Text(context.tr('delete_existing_confirm_title')),
+              content: Text(context.tr('delete_existing_confirm_body')),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancelar'),
+                  child: Text(context.tr('cancel')),
                 ),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Borrar e importar'),
+                  child: Text(context.tr('delete_and_import')),
                 ),
               ],
             );
@@ -75,9 +73,12 @@ class _ImportScreenState extends State<ImportScreen> {
         }
       }
 
+      final lang = context.read<LocaleService>().language;
       final service = CsvImportService(
         context.read<RutinaService>(),
         context.read<WorkoutService>(),
+        text: (key, {params = const {}}) =>
+            AppStrings.trLang(lang, key, params: params),
       );
       final resultado = await service.importar(
         contenido,
@@ -92,7 +93,7 @@ class _ImportScreenState extends State<ImportScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Error al importar: $e';
+        _error = context.tr('import_error', params: {'error': '$e'});
         _importando = false;
       });
     }
@@ -103,7 +104,7 @@ class _ImportScreenState extends State<ImportScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Importar rutinas (CSV)'),
+        title: Text(context.tr('import_title')),
         backgroundColor: theme.colorScheme.inversePrimary,
       ),
       body: ListView(
@@ -116,16 +117,13 @@ class _ImportScreenState extends State<ImportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Formato del archivo',
+                    context.tr('file_format'),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Se importan rutinas. Los workouts se vinculan por nombre '
-                    '(si no existen, se crean). Encabezado opcional:',
-                  ),
+                  Text(context.tr('file_format_desc')),
                   const SizedBox(height: 12),
                   Container(
                     width: double.infinity,
@@ -140,9 +138,7 @@ class _ImportScreenState extends State<ImportScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Ejemplo (los campos con comas van entre comillas):',
-                  ),
+                  Text(context.tr('example')),
                   const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
@@ -159,14 +155,7 @@ class _ImportScreenState extends State<ImportScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Instrucciones: texto:seg:10 o texto:rep:5, separadas '
-                    'con | en un solo campo. Si hay instrucciones, se ignoran '
-                    'duración y repeticiones de la rutina.\n'
-                    'Varios workouts en una misma rutina: separalos con | o ;. '
-                    'La duración siempre va en segundos. '
-                    'El nombre de la rutina se usa para detectar duplicados.',
-                  ),
+                  Text(context.tr('import_instructions_note')),
                 ],
               ),
             ),
@@ -179,14 +168,20 @@ class _ImportScreenState extends State<ImportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Rutinas que ya existen',
+                    context.tr('existing_routines'),
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
                   SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Omitir')),
-                      ButtonSegment(value: true, label: Text('Actualizar')),
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        label: Text(context.tr('skip')),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(context.tr('update')),
+                      ),
                     ],
                     selected: {_actualizar},
                     onSelectionChanged: _importando
@@ -197,8 +192,8 @@ class _ImportScreenState extends State<ImportScreen> {
                   const SizedBox(height: 4),
                   Text(
                     _actualizar
-                        ? 'Se sobrescriben los datos de la rutina con el mismo nombre.'
-                        : 'Se conserva la rutina existente. Igual se vincula a los workouts indicados.',
+                        ? context.tr('update_existing_desc')
+                        : context.tr('skip_existing_desc'),
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
@@ -208,11 +203,8 @@ class _ImportScreenState extends State<ImportScreen> {
           const SizedBox(height: 16),
           Card(
             child: SwitchListTile(
-              title: const Text('Borrar rutinas existentes'),
-              subtitle: const Text(
-                'Elimina todas las rutinas actuales antes de importar. '
-                'Los workouts se conservan, pero quedan sin rutinas.',
-              ),
+              title: Text(context.tr('delete_existing')),
+              subtitle: Text(context.tr('delete_existing_sub')),
               value: _borrarExistentes,
               onChanged: _importando
                   ? null
@@ -230,7 +222,9 @@ class _ImportScreenState extends State<ImportScreen> {
                   )
                 : const Icon(Icons.upload_file),
             label: Text(
-              _importando ? 'Importando...' : 'Seleccionar archivo CSV',
+              _importando
+                  ? context.tr('importing')
+                  : context.tr('select_csv_file'),
             ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -250,24 +244,55 @@ class _ImportScreenState extends State<ImportScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Importación finalizada',
+                      context.tr('import_finished'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Rutinas eliminadas: ${_resultado!.rutinasEliminadas}',
+                      context.tr(
+                        'routines_deleted',
+                        params: {'n': '${_resultado!.rutinasEliminadas}'},
+                      ),
                     ),
-                    Text('Rutinas creadas: ${_resultado!.creadas}'),
-                    Text('Rutinas actualizadas: ${_resultado!.actualizadas}'),
-                    Text('Rutinas omitidas: ${_resultado!.omitidas}'),
-                    Text('Workouts creados: ${_resultado!.workoutsCreados}'),
-                    Text('Vínculos con workouts: ${_resultado!.vinculaciones}'),
+                    Text(
+                      context.tr(
+                        'routines_created',
+                        params: {'n': '${_resultado!.creadas}'},
+                      ),
+                    ),
+                    Text(
+                      context.tr(
+                        'routines_updated',
+                        params: {'n': '${_resultado!.actualizadas}'},
+                      ),
+                    ),
+                    Text(
+                      context.tr(
+                        'routines_skipped',
+                        params: {'n': '${_resultado!.omitidas}'},
+                      ),
+                    ),
+                    Text(
+                      context.tr(
+                        'workouts_created',
+                        params: {'n': '${_resultado!.workoutsCreados}'},
+                      ),
+                    ),
+                    Text(
+                      context.tr(
+                        'workout_links',
+                        params: {'n': '${_resultado!.vinculaciones}'},
+                      ),
+                    ),
                     if (_resultado!.hayErrores) ...[
                       const SizedBox(height: 12),
                       Text(
-                        'Errores (${_resultado!.errores.length}):',
+                        context.tr(
+                          'errors_count',
+                          params: {'n': '${_resultado!.errores.length}'},
+                        ),
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
                       const SizedBox(height: 4),
