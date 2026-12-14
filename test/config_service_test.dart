@@ -54,6 +54,19 @@ void main() {
     expect(recargado.decirSegundos, isTrue);
   });
 
+  test('por defecto se leen el título y la descripción', () async {
+    SharedPreferences.setMockInitialValues({});
+    final config = ConfigService();
+    await config.ready;
+
+    expect(config.modoLecturaVoz, ModoLecturaVoz.ambos);
+
+    await config.setModoLecturaVoz(ModoLecturaVoz.titulo);
+    final recargado = ConfigService();
+    await recargado.ready;
+    expect(recargado.modoLecturaVoz, ModoLecturaVoz.titulo);
+  });
+
   test('la velocidad de la voz persiste y se limita al rango', () async {
     SharedPreferences.setMockInitialValues({});
     final config = ConfigService();

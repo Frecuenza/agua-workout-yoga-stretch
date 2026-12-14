@@ -69,7 +69,7 @@ All defaults are adjustable in **Config.** (Settings):
 | What to read during preparation/rest | Title |
 | Dark mode | Off |
 
-> The current in-app interface strings are in Spanish. Code, documentation, CSV aliases, and voice language detection are ready for English and other device languages.
+> The app interface is available in English, Spanish, and Portuguese. It follows your device language automatically, and you can change it at any time in Settings.
 
 ## CSV import format
 

@@ -42,6 +42,7 @@ class ConfigService with ChangeNotifier {
   static const int valorPorDefecto = 15;
   static const int intervaloPorDefecto = 6;
   static const int conteoPorDefecto = 3;
+  static const ModoLecturaVoz modoLecturaVozPorDefecto = ModoLecturaVoz.ambos;
   static const double velocidadVozPorDefecto = 0.7;
   static const double velocidadVozMinima = 0.5;
   static const double velocidadVozMaxima = 1.5;
@@ -52,7 +53,7 @@ class ConfigService with ChangeNotifier {
   bool _leerInstrucciones = true;
   bool _decirRepeticiones = true;
   bool _decirSegundos = false;
-  ModoLecturaVoz _modoLecturaVoz = ModoLecturaVoz.titulo;
+  ModoLecturaVoz _modoLecturaVoz = modoLecturaVozPorDefecto;
   double _velocidadVoz = velocidadVozPorDefecto;
 
   int get descansoGlobalSegundos => _descansoGlobalSegundos;
@@ -87,7 +88,7 @@ class ConfigService with ChangeNotifier {
     if (guardado != null) {
       _modoLecturaVoz = ModoLecturaVoz.values.firstWhere(
         (modo) => modo.name == guardado,
-        orElse: () => ModoLecturaVoz.titulo,
+        orElse: () => modoLecturaVozPorDefecto,
       );
     } else if (prefs.containsKey(_keyLeerDescripcion)) {
       // Migración de la preferencia anterior: antes el título siempre se leía.
