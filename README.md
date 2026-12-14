@@ -9,6 +9,51 @@ Workout Yoga Stretch lets you create your own routines, combine them into workou
 ![Web](https://img.shields.io/badge/Web-Chrome-4285F4?logo=googlechrome&logoColor=white)
 ![Local-first](https://img.shields.io/badge/Local--first-offline--ready-6B8E5A)
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/plan.webp" alt="Plan tab with reusable workout lists" width="300"><br>
+      <sub><b>Plan</b> — organize workouts into reusable lists.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/workouts.webp" alt="Workouts list with routine counts and durations" width="300"><br>
+      <sub><b>Workouts</b> — group routines, preview duration, and start a session.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/routines.webp" alt="Routines list with photos and durations" width="300"><br>
+      <sub><b>Routines</b> — time- or repetition-based routines with photos and notes.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/routine-editor.webp" alt="Routine editor with timed and repetition steps" width="300"><br>
+      <sub><b>Routine editor</b> — build numbered steps with seconds or repetitions.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/player-preparation.webp" alt="Workout preparation screen with voice-guided title and description" width="300"><br>
+      <sub><b>Preparation</b> — preview the next routine with voice reading.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/player-active.webp" alt="Active workout player with image, timer, and step controls" width="300"><br>
+      <sub><b>Player</b> — full-screen image, countdown, and Auto/Pause controls.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/stats.webp" alt="Stats screen with streaks, weekly chart, and history" width="300"><br>
+      <sub><b>Stats</b> — streaks, weekly consistency, and workout history.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/settings.webp" alt="Settings screen with language, timers, voice, and import options" width="300"><br>
+      <sub><b>Settings</b> — language, timers, voice coaching, CSV import, and updates.</sub>
+    </td>
+  </tr>
+</table>
+
 ## Features
 
 - **Works for any discipline**: yoga, stretching, mobility, strength training, calisthenics, cardio, physical therapy exercises, and more. Routines can be **time-based**, **repetition-based**, or a mix of both in their step-by-step instructions.
@@ -191,6 +236,7 @@ lib/
 ├── screens/                   # Plan, Workouts, Routines, Player, Stats, Settings, About
 ├── widgets/                   # Cached remote image with proxy fallback
 └── utils/                     # Theme colors, duration helpers, URL/name helpers
+docs/screenshots/              # Presentation screenshots used in this README
 examples/
 └── rutinas_yoga_basicas.csv   # Ready-to-import starter yoga plan
 ```
