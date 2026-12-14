@@ -1,8 +1,8 @@
-# Frecuenza Workout
+# Workout Yoga Stretch
 
 **A flexible workout planner, interval timer, and voice-guided routine companion for yoga, stretching, strength training, mobility, and any time- or repetition-based exercise — built with Flutter for Android and Web.**
 
-Frecuenza Workout lets you create your own routines, combine them into workouts, organize them into reusable plans, and follow along with a full-screen player, audio cues, and hands-free voice coaching. Everything is stored locally on your device: no account, no backend, no ads, and no tracking.
+Workout Yoga Stretch lets you create your own routines, combine them into workouts, organize them into reusable plans, and follow along with a full-screen player, audio cues, and hands-free voice coaching. Everything is stored locally on your device: no account, no backend, no ads, and no tracking.
 
 ![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
@@ -26,14 +26,14 @@ Frecuenza Workout lets you create your own routines, combine them into workouts,
 
 ## Download and install (Android APK)
 
-Frecuenza Workout is distributed as a signed APK that you can install directly on Android, without needing Google Play.
+Workout Yoga Stretch is distributed as a signed APK that you can install directly on Android, without needing Google Play.
 
 **Requirements:** Android 7.0 (API 24) or newer.
 
 1. Download the latest `app-release.apk` from the **Releases** page of this repository.
 2. Open the downloaded file on your Android device.
 3. If Android asks, allow installing from this source (for example, your browser or file manager): **Settings → Apps → Special access → Install unknown apps**.
-4. Tap **Install**, then open **Frecuenza Workout**.
+4. Tap **Install**, then open **Workout Yoga Stretch**.
 
 **Updating:** install the newer APK over the existing app. Your routines, workouts, plans, and stats are kept as long as updates are signed with the same key. Uninstalling the app removes all local data.
 
@@ -240,7 +240,7 @@ tool/
 
 ## License
 
-No license file has been added to this repository yet. Contact the repository owner before reusing or redistributing the code.
+MIT License. See [LICENSE](LICENSE).
 
 ## Repository
 
