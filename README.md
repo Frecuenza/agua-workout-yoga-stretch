@@ -30,7 +30,7 @@ Workout Yoga Stretch is distributed as a signed APK that you can install directl
 
 **Requirements:** Android 7.0 (API 24) or newer.
 
-1. Download the latest `app-release.apk` from the **Releases** page of this repository.
+1. Download the latest `Workout-Yoga-Stretch-v1.0.0.apk` from the [Releases](https://github.com/Frecuenza/workout-yoga-stretch/releases/latest) page.
 2. Open the downloaded file on your Android device.
 3. If Android asks, allow installing from this source (for example, your browser or file manager): **Settings → Apps → Special access → Install unknown apps**.
 4. Tap **Install**, then open **Workout Yoga Stretch**.
@@ -40,7 +40,7 @@ Workout Yoga Stretch is distributed as a signed APK that you can install directl
 **Optional integrity check:** compare the APK's SHA-256 with the value published in the release notes:
 
 ```bash
-sha256sum app-release.apk
+sha256sum Workout-Yoga-Stretch-v1.0.0.apk
 ```
 
 ## Quick start
