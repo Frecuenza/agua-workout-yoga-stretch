@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import '../models/instruccion.dart';
 import '../models/progreso_workout.dart';
 import '../models/registro_workout.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/locale_service.dart';
 import '../models/rutina.dart';
 import '../models/workout.dart';
 import '../services/beep_service.dart';
@@ -155,9 +157,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
   /// Texto secundario de la notificación / MediaSession. Cambia solo al
   /// avanzar de paso, no en cada tick del cronómetro.
   String get _subtituloMedia {
-    if (_terminado) return 'Terminado';
-    if (_preparando) return 'Preparación';
-    if (_enDescanso) return 'Descanso';
+    if (_terminado) return context.tr('finished');
+    if (_preparando) return context.tr('preparation');
+    if (_enDescanso) return context.tr('rest');
     final r = _rutinaActual;
     if (r == null) return widget.workout.nombre;
     final instruccion = _instruccionActual;
@@ -322,7 +324,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       builder: (context) {
         return AlertDialog(
           title: Text(
-            inicial ? 'Descanso entre rutinas' : 'Modificar descanso',
+            inicial
+                ? context.tr('rest_between_routines')
+                : context.tr('rest_modify_title'),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -330,8 +334,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
             children: [
               Text(
                 inicial
-                    ? 'Elegí cuántos segundos de descanso habrá entre rutinas. Se guardará para este workout y no se volverá a preguntar.'
-                    : 'El nuevo valor se guardará para este workout.',
+                    ? context.tr('rest_initial_hint')
+                    : context.tr('rest_next_hint'),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -339,10 +343,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                 keyboardType: TextInputType.number,
                 autofocus: true,
                 textAlign: TextAlign.center,
-                decoration: const InputDecoration(
-                  labelText: 'Descanso (segundos)',
-                  suffixText: 'seg',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('rest_dialog_title'),
+                  suffixText: context.tr('seconds_short'),
+                  border: const OutlineInputBorder(),
                 ),
                 onSubmitted: (_) =>
                     _confirmarDescanso(controller.text, inicial: inicial),
@@ -353,12 +357,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
             if (!inicial)
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancelar'),
+                child: Text(context.tr('cancel')),
               ),
             FilledButton(
               onPressed: () =>
                   _confirmarDescanso(controller.text, inicial: inicial),
-              child: Text(inicial ? 'Iniciar' : 'Guardar'),
+              child: Text(inicial ? context.tr('start') : context.tr('save')),
             ),
           ],
         );
@@ -446,17 +450,19 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
 
   void _mostrarDialogoReanudar(ProgresoWorkout progreso) {
     final detalle = progreso.enDescanso
-        ? (progreso.preparando ? 'Preparación' : 'Descanso')
+        ? (progreso.preparando ? context.tr('preparation') : context.tr('rest'))
         : '${progreso.indice + 1} de ${_rutinas.length}';
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Workout sin terminar'),
+          title: Text(context.tr('workout_unfinished')),
           content: Text(
-            'Tienes un entrenamiento anterior de "${widget.workout.nombre}" '
-            '($detalle). ¿Querés reiniciarlo o continuar donde se quedó?',
+            context.tr(
+              'resume_workout_prompt',
+              params: {'name': widget.workout.nombre, 'detail': detalle},
+            ),
           ),
           actions: [
             TextButton(
@@ -464,14 +470,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                 Navigator.pop(context);
                 _comenzarDesdeCero();
               },
-              child: const Text('Reiniciar el workout'),
+              child: Text(context.tr('restart_workout')),
             ),
             FilledButton(
               onPressed: () {
                 Navigator.pop(context);
                 _restaurarProgreso(progreso);
               },
-              child: const Text('Continuar donde se quedó anteriormente'),
+              child: Text(context.tr('continue_where_left_off')),
             ),
           ],
         );
@@ -634,19 +640,16 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Salir del workout'),
-          content: const Text(
-            '¿Salir ahora? Si habías avanzado, podrás continuar desde ahí '
-            'la próxima vez.',
-          ),
+          title: Text(context.tr('exit_workout_title')),
+          content: Text(context.tr('exit_workout_confirm')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
+              child: Text(context.tr('cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Salir'),
+              child: Text(context.tr('exit')),
             ),
           ],
         );
@@ -821,12 +824,17 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     if (instruccion.porTiempo) {
       if (!_decirSegundos) return texto;
       final segundos = instruccion.duracionSegundos;
-      return '$texto, $segundos ${segundos == 1 ? 'segundo' : 'segundos'}';
+      return context.tr(
+        segundos == 1 ? 'tts_second_singular' : 'tts_seconds',
+        params: {'text': texto, 'n': '$segundos'},
+      );
     }
     if (!_decirRepeticiones) return texto;
     final repeticiones = instruccion.repeticiones;
-    return '$texto, $repeticiones '
-        '${repeticiones == 1 ? 'repetición' : 'repeticiones'}';
+    return context.tr(
+      repeticiones == 1 ? 'tts_repetition_singular' : 'tts_repetitions',
+      params: {'text': texto, 'n': '$repeticiones'},
+    );
   }
 
   /// Prepara un paso. Si la lectura está activa, el conteo no arranca hasta
@@ -867,7 +875,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
     final decirInicio = _instruccionIndice == 0 && !_inicioRutinaDicho;
     if (decirInicio) _inicioRutinaDicho = true;
     final texto = decirInicio
-        ? 'Inicio. ${_textoInstruccion(instruccion)}'
+        ? context.tr(
+            'tts_start',
+            params: {'name': _textoInstruccion(instruccion)},
+          )
         : _textoInstruccion(instruccion);
     unawaited(_tts.hablarInstruccion(texto).then((_) => iniciarConteo()));
   }
@@ -1113,7 +1124,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
           backgroundColor: const Color(0xFF6B8E5A),
           foregroundColor: Colors.white,
         ),
-        body: const Center(child: Text('Este workout no tiene rutinas.')),
+        body: Center(child: Text(context.tr('this_workout_no_routines'))),
       );
     }
 
@@ -1129,8 +1140,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                 const SizedBox(height: 24),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Salir',
+                  child: Text(
+                    context.tr('exit'),
                     style: TextStyle(color: Colors.white70),
                   ),
                 ),
@@ -1157,8 +1168,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                   color: Color(0xFF6B8E5A),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  '¡Workout completado!',
+                Text(
+                  context.tr('workout_done'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 28,
@@ -1186,9 +1197,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                     children: [
                       Row(
                         children: [
-                          const Text(
-                            'Referencia',
-                            style: TextStyle(
+                          Text(
+                            context.tr('reference'),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -1199,7 +1210,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                             IconButton(
                               onPressed: _guardarReferencia,
                               icon: const Icon(Icons.check, size: 20),
-                              tooltip: 'Guardar',
+                              tooltip: context.tr('save'),
                               color: const Color(0xFF6B8E5A),
                             )
                           else
@@ -1211,9 +1222,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                 size: 16,
                                 color: Colors.white70,
                               ),
-                              label: const Text(
-                                'Editar',
-                                style: TextStyle(color: Colors.white70),
+                              label: Text(
+                                context.tr('edit'),
+                                style: const TextStyle(color: Colors.white70),
                               ),
                             ),
                         ],
@@ -1223,9 +1234,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                         TextField(
                           controller: _referenciaController,
                           style: const TextStyle(color: Colors.white),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             border: InputBorder.none,
-                            hintText: 'Notas, ajustes o referencias para la próxima sesión...',
+                            hintText: context.tr('next_session_hint'),
                             hintStyle: TextStyle(color: Colors.white38),
                           ),
                           maxLines: null,
@@ -1238,8 +1249,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                           child: SizedBox(
                             width: double.infinity,
                             child: referenciaVacia
-                                ? const Text(
-                                    'Sin referencia. Toca para agregar notas de la sesión.',
+                                ? Text(
+                                    context.tr('no_reference_next_hint'),
                                     style: TextStyle(color: Colors.white54),
                                   )
                                 : MarkdownBody(
@@ -1274,7 +1285,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                         _comenzarDesdeCero();
                       },
                       icon: const Icon(Icons.replay),
-                      label: const Text('Repetir'),
+                      label: Text(context.tr('repeat')),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
                         side: const BorderSide(color: Colors.white54),
@@ -1291,7 +1302,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                         Navigator.pop(context);
                       },
                       icon: const Icon(Icons.close),
-                      label: const Text('Salir'),
+                      label: Text(context.tr('exit')),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF6B8E5A),
                         padding: const EdgeInsets.symmetric(
@@ -1328,7 +1339,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                       children: [
                         IconButton(
                           icon: const Icon(Icons.close, color: Colors.white),
-                          tooltip: 'Salir',
+                          tooltip: context.tr('exit'),
                           onPressed: _confirmarSalida,
                         ),
                         const SizedBox(width: 4),
@@ -1339,7 +1350,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          _preparando ? 'Preparación' : 'Descanso',
+                          _preparando
+                              ? context.tr('preparation')
+                              : context.tr('rest'),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 24,
@@ -1389,7 +1402,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                       ),
                     ),
                     Text(
-                      _preparando ? 'PRIMER EJERCICIO' : 'SIGUIENTE',
+                      _preparando
+                          ? context.tr('first_exercise')
+                          : context.tr('next').toUpperCase(),
                       style: const TextStyle(
                         color: Colors.white54,
                         fontSize: 12,
@@ -1450,7 +1465,11 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                         FilledButton.icon(
                           onPressed: _togglePausa,
                           icon: Icon(_pausado ? Icons.play_arrow : Icons.pause),
-                          label: Text(_pausado ? 'Reanudar' : 'Pausar'),
+                          label: Text(
+                            _pausado
+                                ? context.tr('resume')
+                                : context.tr('pause'),
+                          ),
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFF8B7355),
                             padding: const EdgeInsets.symmetric(
@@ -1464,7 +1483,9 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                           onPressed: _avanzar,
                           icon: const Icon(Icons.skip_next),
                           label: Text(
-                            _preparando ? 'Empezar' : 'Saltar descanso',
+                            _preparando
+                                ? context.tr('begin')
+                                : context.tr('skip_rest'),
                           ),
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFF6B8E5A),
@@ -1481,7 +1502,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                       TextButton.icon(
                         onPressed: _anterior,
                         icon: const Icon(Icons.arrow_back),
-                        label: const Text('Volver a la rutina anterior'),
+                        label: Text(context.tr('back_to_previous_routine')),
                         style: TextButton.styleFrom(
                           foregroundColor: Colors.white70,
                         ),
@@ -1542,7 +1563,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                     children: [
                       IconButton(
                         icon: const Icon(Icons.close, color: Colors.white),
-                        tooltip: 'Salir',
+                        tooltip: context.tr('exit'),
                         onPressed: _confirmarSalida,
                       ),
                       const SizedBox(width: 4),
@@ -1561,7 +1582,13 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              '${_indice + 1} de ${_rutinas.length}',
+                              context.tr(
+                                'of_total',
+                                params: {
+                                  'current': '${_indice + 1}',
+                                  'total': '${_rutinas.length}',
+                                },
+                              ),
                               style: const TextStyle(
                                 color: Colors.white60,
                                 fontSize: 13,
@@ -1702,7 +1729,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                               children: [
                                 Center(
                                   child: Semantics(
-                                    label: 'Ocultar panel',
+                                    label: context.tr('hide_panel'),
                                     child: GestureDetector(
                                       key: panelHandleKey,
                                       child: Container(
@@ -1739,8 +1766,15 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                     children: [
                                       Chip(
                                         label: Text(
-                                          'Paso ${_instruccionIndice + 1} de '
-                                          '${r.instrucciones.length}',
+                                          context.tr(
+                                            'instruction_step_of',
+                                            params: {
+                                              'current':
+                                                  '${_instruccionIndice + 1}',
+                                              'total':
+                                                  '${r.instrucciones.length}',
+                                            },
+                                          ),
                                         ),
                                         backgroundColor: const Color(
                                           0xFF6B8E5A,
@@ -1750,8 +1784,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                         ),
                                       ),
                                       if (_esperandoVoz)
-                                        const Chip(
-                                          label: Text('Escuchando…'),
+                                        Chip(
+                                          label: Text(context.tr('listening')),
                                           backgroundColor: Color(0xFF8B7355),
                                           labelStyle: TextStyle(
                                             color: Colors.white,
@@ -1760,7 +1794,13 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                       if (instruccion.porTiempo)
                                         Chip(
                                           label: Text(
-                                            '${instruccion.duracionSegundos} seg',
+                                            context.tr(
+                                              'seconds_chip',
+                                              params: {
+                                                'n':
+                                                    '${instruccion.duracionSegundos}',
+                                              },
+                                            ),
                                           ),
                                           backgroundColor: const Color(
                                             0xFF8B7355,
@@ -1772,8 +1812,15 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                       else
                                         Chip(
                                           label: Text(
-                                            'Repetición $_repeticionesHechas de '
-                                            '${instruccion.repeticiones}',
+                                            context.tr(
+                                              'repetition_count',
+                                              params: {
+                                                'current':
+                                                    '$_repeticionesHechas',
+                                                'total':
+                                                    '${instruccion.repeticiones}',
+                                              },
+                                            ),
                                           ),
                                           backgroundColor: const Color(
                                             0xFF8B7355,
@@ -1799,7 +1846,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                     children: [
                                       if (r.duracion > 0)
                                         Chip(
-                                          label: Text('${r.duracion} seg'),
+                                          label: Text(
+                                            context.tr(
+                                              'seconds_chip',
+                                              params: {'n': '${r.duracion}'},
+                                            ),
+                                          ),
                                           backgroundColor: const Color(
                                             0xFF6B8E5A,
                                           ),
@@ -1810,8 +1862,14 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                       if (r.repeticiones > 0) ...[
                                         Chip(
                                           label: Text(
-                                            'Repetición $_repeticionesHechas de '
-                                            '${r.repeticiones}',
+                                            context.tr(
+                                              'repetition_count',
+                                              params: {
+                                                'current':
+                                                    '$_repeticionesHechas',
+                                                'total': '${r.repeticiones}',
+                                              },
+                                            ),
                                           ),
                                           backgroundColor: const Color(
                                             0xFF8B7355,
@@ -1822,7 +1880,12 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                         ),
                                         Chip(
                                           label: Text(
-                                            'cada $_intervaloRepeticiones seg',
+                                            context.tr(
+                                              'every_seconds',
+                                              params: {
+                                                'n': '$_intervaloRepeticiones',
+                                              },
+                                            ),
                                           ),
                                           backgroundColor: const Color(
                                             0xFF8B7355,
@@ -1882,7 +1945,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                           Icons.skip_previous,
                                           color: Colors.white,
                                         ),
-                                        tooltip: 'Anterior',
+                                        tooltip: context.tr('previous'),
                                         onPressed: _anterior,
                                       ),
                                     Expanded(
@@ -1897,8 +1960,8 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                                                   .instrucciones
                                                                   .length -
                                                               1)
-                                              ? 'Finalizar'
-                                              : 'Siguiente',
+                                              ? context.tr('finish')
+                                              : context.tr('next'),
                                         ),
                                         style: FilledButton.styleFrom(
                                           backgroundColor: const Color(
@@ -1921,14 +1984,16 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                       size: 20,
                                     ),
                                     const SizedBox(width: 8),
-                                    const Text(
-                                      'Auto/Pause',
-                                      style: TextStyle(color: Colors.white70),
+                                    Text(
+                                      context.tr('auto_pause'),
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                      ),
                                     ),
                                     const Spacer(),
                                     if (!_puedeAuto)
-                                      const Text(
-                                        'Solo con duración',
+                                      Text(
+                                        context.tr('only_with_duration'),
                                         style: TextStyle(
                                           color: Colors.white38,
                                           fontSize: 12,
@@ -1953,7 +2018,10 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      'Descanso: $_descansoSegundos seg',
+                                      context.tr(
+                                        'rest_value',
+                                        params: {'n': '$_descansoSegundos'},
+                                      ),
                                       style: const TextStyle(
                                         color: Colors.white70,
                                       ),
@@ -1964,7 +2032,7 @@ class _WorkoutPlayerScreenState extends State<WorkoutPlayerScreen>
                                         inicial: false,
                                       ),
                                       icon: const Icon(Icons.edit, size: 16),
-                                      label: const Text('Modificar'),
+                                      label: Text(context.tr('modify')),
                                       style: TextButton.styleFrom(
                                         foregroundColor: const Color(
                                           0xFFA8D08D,

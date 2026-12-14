@@ -9,11 +9,13 @@ import 'package:yoga_app/services/theme_service.dart';
 import 'package:yoga_app/services/todo_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
+import 'test_locale.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('la app arranca en la pestaña Plan', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -22,6 +24,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => ThemeService()),
           ChangeNotifierProvider(create: (_) => ConfigService()),
           ChangeNotifierProvider(create: (_) => TodoService()),
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
         ],
         child: const MyApp(),
       ),
@@ -32,7 +35,7 @@ void main() {
   });
 
   testWidgets('Config. muestra la velocidad de la voz', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -41,6 +44,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => ThemeService()),
           ChangeNotifierProvider(create: (_) => ConfigService()),
           ChangeNotifierProvider(create: (_) => TodoService()),
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
         ],
         child: const MyApp(),
       ),
@@ -50,18 +54,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Modo noche'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Velocidad de la voz'), 100);
-    expect(find.text('Velocidad de la voz'), findsOneWidget);
-    expect(
-      find.text('0.7× (preparación, descansos e instrucciones)'),
-      findsOneWidget,
+    await tester.scrollUntilVisible(
+      find.text('Velocidad de la voz'),
+      100,
+      scrollable: find.byType(Scrollable).last,
     );
+    expect(find.text('Velocidad de la voz'), findsOneWidget);
+    expect(find.text('0.7× (1.0 es normal)'), findsOneWidget);
   });
 
   testWidgets('Config. permite elegir qué se dice en las instrucciones', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(1000, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -70,6 +77,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => ThemeService()),
           ChangeNotifierProvider(create: (_) => ConfigService()),
           ChangeNotifierProvider(create: (_) => TodoService()),
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
         ],
         child: const MyApp(),
       ),
@@ -78,10 +86,6 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('Detalle de las instrucciones'),
-      100,
-    );
     await tester.tap(find.text('Detalle de las instrucciones'));
     await tester.pumpAndSettle();
 
@@ -94,7 +98,9 @@ void main() {
   testWidgets('el importador ofrece borrar las rutinas existentes', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(1000, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -103,6 +109,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => ThemeService()),
           ChangeNotifierProvider(create: (_) => ConfigService()),
           ChangeNotifierProvider(create: (_) => TodoService()),
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
         ],
         child: const MyApp(),
       ),
@@ -115,7 +122,7 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Importar rutinas (CSV)'));
+    await tester.tap(find.text('Importar rutinas (CSV)'), warnIfMissed: false);
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(

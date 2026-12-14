@@ -15,6 +15,8 @@ import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/tts_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
+import 'test_locale.dart';
+
 class _MediaFalso extends MediaControlsService {
   final StreamController<MediaCommand> _controller =
       StreamController<MediaCommand>.broadcast();
@@ -59,7 +61,7 @@ Future<void> _armarPlayer(
   int descansoSegundos = 6,
   EstadisticasService? estadisticas,
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
   final config = ConfigService();
   await config.ready;
 
@@ -86,6 +88,7 @@ Future<void> _armarPlayer(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => testLocaleService()),
         ChangeNotifierProvider.value(value: rutinas),
         ChangeNotifierProvider.value(value: workouts),
         ChangeNotifierProvider.value(value: stats),

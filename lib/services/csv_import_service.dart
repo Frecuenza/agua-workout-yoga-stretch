@@ -38,11 +38,41 @@ class _Fila {
   });
 }
 
+typedef CsvText = String Function(String key, {Map<String, String> params});
+
 class CsvImportService {
   final RutinaService _rutinas;
   final WorkoutService _workouts;
+  final CsvText _t;
 
-  CsvImportService(this._rutinas, this._workouts);
+  CsvImportService(this._rutinas, this._workouts, {CsvText? text})
+    : _t = text ?? _defaultText;
+
+  static String _defaultText(
+    String key, {
+    Map<String, String> params = const {},
+  }) {
+    var out = switch (key) {
+      'csv_empty_file' => 'El archivo está vacío.',
+      'csv_row_missing_name' => 'Fila {row}: falta el nombre.',
+      'csv_step_empty' => 'Fila {row}, paso {step}: está vacío.',
+      'csv_step_format' =>
+        'Fila {row}, paso {step}: usar texto:tipo:cantidad (seg o rep).',
+      'csv_step_missing_text' => 'Fila {row}, paso {step}: falta el texto.',
+      'csv_step_invalid_amount' =>
+        'Fila {row}, paso {step}: cantidad inválida.',
+      'csv_step_type' => 'Fila {row}, paso {step}: el tipo debe ser seg o rep.',
+      'csv_row_need_duration_or_reps' =>
+        'Fila {row}: ingresá duración o repeticiones.',
+      'csv_row_named_need_duration_or_reps' =>
+        'Fila {row} ({name}): ingresá duración o repeticiones.',
+      _ => key,
+    };
+    for (final e in params.entries) {
+      out = out.replaceAll('{${e.key}}', e.value);
+    }
+    return out;
+  }
 
   static const String formato =
       'nombre,duracion (seg),repeticiones,foto,descripcion,workout,instrucciones';
@@ -172,9 +202,10 @@ class CsvImportService {
 
     for (var i = 0; i < pasos.length; i++) {
       final paso = pasos[i].trim();
-      final etiqueta = 'Fila $numero, paso ${i + 1}';
       if (paso.isEmpty) {
-        errores.add('$etiqueta: está vacío.');
+        errores.add(
+          _t('csv_step_empty', params: {'row': '$numero', 'step': '${i + 1}'}),
+        );
         return null;
       }
       // Se buscan los dos últimos separadores (':' o '::') para que el texto
@@ -190,7 +221,9 @@ class CsvImportService {
         }
       }
       if (separadores.length < 2) {
-        errores.add('$etiqueta: usar texto:tipo:cantidad (seg o rep).');
+        errores.add(
+          _t('csv_step_format', params: {'row': '$numero', 'step': '${i + 1}'}),
+        );
         return null;
       }
       final tipoSeparador = separadores[separadores.length - 2];
@@ -201,18 +234,30 @@ class CsvImportService {
       );
       final cantidadTexto = paso.substring(cantidadSeparador[1]).trim();
       if (textoPaso.isEmpty) {
-        errores.add('$etiqueta: falta el texto.');
+        errores.add(
+          _t(
+            'csv_step_missing_text',
+            params: {'row': '$numero', 'step': '${i + 1}'},
+          ),
+        );
         return null;
       }
       final cantidad = int.tryParse(cantidadTexto) ?? 0;
       if (cantidad <= 0) {
-        errores.add('$etiqueta: cantidad inválida.');
+        errores.add(
+          _t(
+            'csv_step_invalid_amount',
+            params: {'row': '$numero', 'step': '${i + 1}'},
+          ),
+        );
         return null;
       }
       final esSegundo = segundos.contains(tipo);
       final esRepeticion = repeticiones.contains(tipo);
       if (!esSegundo && !esRepeticion) {
-        errores.add('$etiqueta: el tipo debe ser seg o rep.');
+        errores.add(
+          _t('csv_step_type', params: {'row': '$numero', 'step': '${i + 1}'}),
+        );
         return null;
       }
       resultado.add(
@@ -229,7 +274,7 @@ class CsvImportService {
   List<_Fila> _leerFilas(String contenido, List<String> errores) {
     final filas = parsearFilas(contenido);
     if (filas.isEmpty) {
-      errores.add('El archivo está vacío.');
+      errores.add(_t('csv_empty_file'));
       return <_Fila>[];
     }
 
@@ -255,7 +300,7 @@ class CsvImportService {
       final numero = i + (tieneEncabezado ? 2 : 1);
       final nombre = celda(fila, 'nombre');
       if (nombre.isEmpty) {
-        errores.add('Fila $numero: falta el nombre.');
+        errores.add(_t('csv_row_missing_name', params: {'row': '$numero'}));
         continue;
       }
       final textoInstrucciones = celda(fila, 'instrucciones');
@@ -287,7 +332,10 @@ class CsvImportService {
         final reps = int.tryParse(celda(fila, 'repeticiones')) ?? 0;
         if (duracion <= 0 && reps <= 0) {
           errores.add(
-            'Fila $numero ($nombre): ingresá duración o repeticiones.',
+            _t(
+              'csv_row_named_need_duration_or_reps',
+              params: {'row': '$numero', 'name': nombre},
+            ),
           );
           continue;
         }

@@ -12,6 +12,8 @@ import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/tts_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
+import 'test_locale.dart';
+
 class _TtsSpy extends TtsService {
   final List<String> instrucciones = [];
 
@@ -61,6 +63,7 @@ Future<_TtsSpy> _armarInstrucciones(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => testLocaleService()),
         ChangeNotifierProvider.value(value: servicioRutinas),
         ChangeNotifierProvider.value(value: workouts),
         ChangeNotifierProvider.value(value: config),
@@ -100,7 +103,7 @@ void main() {
   testWidgets('la voz lee el texto y las repeticiones, nunca los segundos', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     final config = ConfigService();
     await config.ready;
     await config.setLeerInstrucciones(true);

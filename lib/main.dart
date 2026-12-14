@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'l10n/app_strings.dart';
+import 'l10n/locale_service.dart';
 import 'services/app_config_service.dart';
 import 'services/config_service.dart';
 import 'services/estadisticas_service.dart';
@@ -27,6 +30,7 @@ void main() async {
   final todos = TodoService();
   final media = MediaControlsService();
   final imageCache = ImageCacheService();
+  final localeService = LocaleService();
 
   // Cargar configuración y datos en paralelo para reducir el tiempo hasta el
   // primer frame, pero esperando la carga local antes de mostrar la UI para
@@ -38,9 +42,10 @@ void main() async {
     workouts.ready,
     estadisticas.ready,
     todos.ready,
+    localeService.ready,
   ]);
 
-  final tts = TtsService(config: config);
+  final tts = TtsService(config: config, localeService: localeService);
   // La inicialización de TTS puede tardar en algunos dispositivos; se hace en
   // segundo plano para no bloquear el arranque.
   unawaited(tts.initialize());
@@ -67,6 +72,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ThemeService()),
         ChangeNotifierProvider.value(value: config),
         ChangeNotifierProvider.value(value: appConfig),
+        ChangeNotifierProvider.value(value: localeService),
         Provider<TtsService>.value(value: tts),
         Provider<WakeLockService>.value(value: MethodChannelWakeLockService()),
         Provider<MediaControlsService>.value(value: media),
@@ -83,9 +89,17 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final modoNoche = context.watch<ThemeService>().modoNoche;
+    final locale = context.watch<LocaleService>().locale;
     return MaterialApp(
       title: 'Workout Yoga Stretch',
       debugShowCheckedModeBanner: false,
+      locale: locale,
+      supportedLocales: AppStrings.supportedLocales,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6B8E5A)),
         useMaterial3: true,

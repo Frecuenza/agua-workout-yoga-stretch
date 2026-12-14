@@ -12,6 +12,8 @@ import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/tts_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
+import 'test_locale.dart';
+
 class _BeepSilencioso extends BeepService {
   @override
   Future<void> aviso() async {}
@@ -31,7 +33,7 @@ Future<WorkoutService> _armarPlayer(
   required List<Rutina> rutinas,
   int descanso = 6,
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
   final config = ConfigService();
   await config.ready;
   await config.setModoLecturaVoz(ModoLecturaVoz.ninguno);
@@ -53,6 +55,7 @@ Future<WorkoutService> _armarPlayer(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => testLocaleService()),
         ChangeNotifierProvider.value(value: rutinaService),
         ChangeNotifierProvider.value(value: workouts),
         ChangeNotifierProvider.value(value: config),

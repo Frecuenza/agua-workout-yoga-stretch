@@ -6,6 +6,8 @@ import 'package:yoga_app/models/registro_workout.dart';
 import 'package:yoga_app/screens/stats_screen.dart';
 import 'package:yoga_app/services/estadisticas_service.dart';
 
+import 'test_locale.dart';
+
 RegistroWorkout _registro({
   required String nombre,
   required DateTime fecha,
@@ -21,7 +23,7 @@ RegistroWorkout _registro({
 
 void main() {
   test('calcula totales, racha y constancia semanal', () async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     final stats = EstadisticasService();
     await stats.ready;
     final hoy = DateTime.now();
@@ -60,7 +62,10 @@ void main() {
 
     await tester.pumpWidget(
       MultiProvider(
-        providers: [ChangeNotifierProvider.value(value: stats)],
+        providers: [
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
+          ChangeNotifierProvider.value(value: stats),
+        ],
         child: const MaterialApp(home: StatsScreen()),
       ),
     );
@@ -75,13 +80,16 @@ void main() {
   });
 
   testWidgets('muestra estado vacío', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     final stats = EstadisticasService();
     await stats.ready;
 
     await tester.pumpWidget(
       MultiProvider(
-        providers: [ChangeNotifierProvider.value(value: stats)],
+        providers: [
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
+          ChangeNotifierProvider.value(value: stats),
+        ],
         child: const MaterialApp(home: StatsScreen()),
       ),
     );

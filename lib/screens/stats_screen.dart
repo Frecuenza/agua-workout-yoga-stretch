@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/estadisticas_service.dart';
+import '../l10n/app_strings.dart';
 import '../utils/colores_tema.dart';
 
 /// Panel minimalista de progreso: volumen, constancia e historial reciente.
@@ -12,7 +13,7 @@ class StatsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Stats'),
+        title: Text(context.tr('stats_title')),
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
       ),
@@ -32,12 +33,12 @@ class StatsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Todavía no hay estadísticas',
+                      context.tr('no_stats_yet'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Completá un workout y acá vas a ver tu progreso.',
+                      context.tr('no_stats_hint'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: ColoresTema.textoSecundario(context),
@@ -51,7 +52,15 @@ class StatsScreen extends StatelessWidget {
 
           final conteos = stats.conteoUltimos7Dias();
           final maximo = conteos.fold<int>(0, (m, c) => c > m ? c : m);
-          final etiquetas = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+          final etiquetas = [
+            context.tr('weekday_mon'),
+            context.tr('weekday_tue'),
+            context.tr('weekday_wed'),
+            context.tr('weekday_thu'),
+            context.tr('weekday_fri'),
+            context.tr('weekday_sat'),
+            context.tr('weekday_sun'),
+          ];
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -63,14 +72,14 @@ class StatsScreen extends StatelessWidget {
                     Expanded(
                       child: _Tarjeta(
                         valor: '${stats.totalWorkouts}',
-                        etiqueta: 'Workouts',
+                        etiqueta: context.tr('workouts_label'),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _Tarjeta(
                         valor: '${stats.totalMinutos}',
-                        etiqueta: 'Minutos',
+                        etiqueta: context.tr('minutes_label'),
                       ),
                     ),
                   ],
@@ -81,22 +90,25 @@ class StatsScreen extends StatelessWidget {
                     Expanded(
                       child: _Tarjeta(
                         valor: '${stats.rachaActual}',
-                        etiqueta: 'Racha (días)',
-                        detalle: 'Mejor: ${stats.mejorRacha}',
+                        etiqueta: context.tr('streak_days'),
+                        detalle: context.tr(
+                          'best_streak',
+                          params: {'n': '${stats.mejorRacha}'},
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _Tarjeta(
                         valor: '${stats.estaSemana}',
-                        etiqueta: 'Últimos 7 días',
+                        etiqueta: context.tr('last_7_days'),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'Constancia',
+                  context.tr('consistency'),
                   style: TextStyle(
                     fontSize: 16,
                     color: ColoresTema.acento(context),
@@ -147,7 +159,7 @@ class StatsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'Workouts realizados',
+                  context.tr('workouts_done'),
                   style: TextStyle(
                     fontSize: 16,
                     color: ColoresTema.acento(context),
@@ -170,8 +182,8 @@ class StatsScreen extends StatelessWidget {
                           title: Text(registro.nombre),
                           subtitle: Text(
                             '${_fechaCorta(registro.fecha)} · '
-                            '${registro.rutinas} rut · '
-                            '${registro.duracionSegundos ~/ 60} min',
+                            '${context.tr('routine_count_short', params: {'n': '${registro.rutinas}'})} · '
+                            '${context.tr('minutes_short', params: {'n': '${registro.duracionSegundos ~/ 60}'})}',
                           ),
                         ),
                       ),

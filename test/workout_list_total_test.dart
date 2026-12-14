@@ -12,6 +12,8 @@ import 'package:yoga_app/services/todo_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 import 'package:yoga_app/utils/duracion_workout.dart';
 
+import 'test_locale.dart';
+
 void main() {
   test('suma ejecución, preparación y descansos; ignora rutinas faltantes', () {
     final rutinas = [
@@ -70,7 +72,7 @@ void main() {
   testWidgets('el listado muestra el total con el descanso global', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     final config = ConfigService();
     await config.ready;
     final rutinas = RutinaService();
@@ -92,6 +94,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
           ChangeNotifierProvider.value(value: rutinas),
           ChangeNotifierProvider.value(value: workouts),
           ChangeNotifierProvider.value(value: config),

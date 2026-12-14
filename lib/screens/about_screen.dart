@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../app_info.dart';
+import '../l10n/app_strings.dart';
 import '../services/app_config_service.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -27,7 +28,7 @@ class AboutScreen extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Abrir enlace'),
+        title: Text(context.tr('open_link')),
         content: SelectableText(url),
         actions: [
           TextButton(
@@ -35,11 +36,11 @@ class AboutScreen extends StatelessWidget {
               await Clipboard.setData(ClipboardData(text: url));
               if (context.mounted) Navigator.pop(context);
             },
-            child: const Text('Copiar'),
+            child: Text(context.tr('copy')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
+            child: Text(context.tr('close')),
           ),
         ],
       ),
@@ -50,7 +51,7 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = context.watch<AppConfigService>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Acerca de')),
+      appBar: AppBar(title: Text(context.tr('about_title'))),
       body: ListView(
         children: [
           const SizedBox(height: 24),
@@ -67,7 +68,13 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Versión ${AppInfo.versionName} (${AppInfo.versionCode})',
+            context.tr(
+              'version_label',
+              params: {
+                'version': AppInfo.versionName,
+                'code': '${AppInfo.versionCode}',
+              },
+            ),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
@@ -75,20 +82,20 @@ class AboutScreen extends StatelessWidget {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.public),
-            title: const Text('Sitio web'),
+            title: Text(context.tr('website')),
             subtitle: Text(config.websiteUrl),
             onTap: () => _abrirUrl(context, config.websiteUrl),
           ),
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('Política de privacidad'),
+            title: Text(context.tr('privacy_policy')),
             subtitle: Text(config.privacyPolicyUrl),
             onTap: () => _abrirUrl(context, config.privacyPolicyUrl),
           ),
           ListTile(
             leading: const Icon(Icons.description_outlined),
-            title: const Text('Licencias de terceros'),
-            subtitle: const Text('Librerías open source incluidas'),
+            title: Text(context.tr('third_party_licenses')),
+            subtitle: Text(context.tr('third_party_licenses_sub')),
             onTap: () {
               showLicensePage(
                 context: context,
@@ -97,16 +104,6 @@ class AboutScreen extends StatelessWidget {
                     '${AppInfo.versionName} (${AppInfo.versionCode})',
               );
             },
-          ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'Distribución directa (sin Google Play). Las actualizaciones se '
-              'comprueban desde una URL configurable y se descargan en el navegador.',
-              style: Theme.of(context).textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
           ),
         ],
       ),

@@ -7,13 +7,15 @@ import 'package:yoga_app/screens/rutina_list_screen.dart';
 import 'package:yoga_app/services/rutina_service.dart';
 import 'package:yoga_app/services/workout_service.dart';
 
+import 'test_locale.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('la selección múltiple solo ofrece eliminar rutinas', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
     final rutinaService = RutinaService();
     await rutinaService.ready;
     await rutinaService.addRutina(
@@ -25,6 +27,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
           ChangeNotifierProvider.value(value: rutinaService),
           ChangeNotifierProvider.value(value: workoutService),
         ],

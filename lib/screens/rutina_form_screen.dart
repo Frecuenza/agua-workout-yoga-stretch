@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../l10n/app_strings.dart';
+import '../l10n/locale_service.dart';
+
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 
@@ -120,10 +124,10 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
     final dur = _duracionController.text.trim();
     final rep = _repeticionesController.text.trim();
     if (dur.isEmpty && rep.isEmpty) {
-      return 'Ingresa duración o repeticiones';
+      return context.tr('enter_duration_or_reps');
     }
     if (dur.isNotEmpty && rep.isNotEmpty) {
-      return 'Usa duración o repeticiones, no ambas';
+      return context.tr('use_one_duration_or_reps');
     }
     // El campo vacío es válido cuando el otro tiene el valor.
     if (v == null || v.trim().isEmpty) return null;
@@ -141,14 +145,14 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
   }
 
   String? _validarNumero(String? v) {
-    if (v == null || v.trim().isEmpty) return 'Requerido';
+    if (v == null || v.trim().isEmpty) return context.tr('required');
     final numero = int.tryParse(v.trim());
-    if (numero == null || numero <= 0) return 'Número inválido';
+    if (numero == null || numero <= 0) return context.tr('invalid_number');
     return null;
   }
 
   String? _validarTexto(String? v) =>
-      v == null || v.trim().isEmpty ? 'Requerido' : null;
+      v == null || v.trim().isEmpty ? context.tr('required') : null;
 
   int _suma(bool Function(_InstruccionForm) filtro) => _instrucciones
       .where(filtro)
@@ -256,14 +260,17 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'URL de la foto',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Text(
+                  context.tr('photo_url'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: controller,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: UnderlineInputBorder(),
                     hintText: 'https://...',
                   ),
@@ -274,14 +281,14 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('CANCELAR'),
+                      child: Text(context.tr('cancel').toUpperCase()),
                     ),
                     TextButton(
                       onPressed: () {
                         setState(() => _fotoPath = controller.text.trim());
                         Navigator.pop(context);
                       },
-                      child: const Text('OK'),
+                      child: Text(context.tr('save')),
                     ),
                   ],
                 ),
@@ -321,14 +328,17 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                   controller: instruccion.texto,
                   decoration: InputDecoration(
                     border: const UnderlineInputBorder(),
-                    labelText: 'Instrucción ${index + 1}',
+                    labelText: context.tr(
+                      'instruction_n',
+                      params: {'n': '${index + 1}'},
+                    ),
                   ),
                   validator: _validarTexto,
                 ),
               ),
               IconButton(
                 icon: const Icon(Icons.arrow_upward, size: 18),
-                tooltip: 'Subir',
+                tooltip: context.tr('move_up'),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: index > 0
@@ -338,7 +348,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
               const SizedBox(width: 8),
               IconButton(
                 icon: const Icon(Icons.arrow_downward, size: 18),
-                tooltip: 'Bajar',
+                tooltip: context.tr('move_down'),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: index < _instrucciones.length - 1
@@ -348,7 +358,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
               const SizedBox(width: 8),
               IconButton(
                 icon: const Icon(Icons.delete_outline, size: 18),
-                tooltip: 'Eliminar',
+                tooltip: context.tr('delete'),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => _eliminarInstruccion(index),
@@ -359,16 +369,16 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
           Row(
             children: [
               SegmentedButton<_TipoInstruccion>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: _TipoInstruccion.tiempo,
-                    label: Text('Tiempo'),
-                    icon: Icon(Icons.timer, size: 16),
+                    label: Text(context.tr('time')),
+                    icon: const Icon(Icons.timer, size: 16),
                   ),
                   ButtonSegment(
                     value: _TipoInstruccion.repeticiones,
-                    label: Text('Reps'),
-                    icon: Icon(Icons.repeat, size: 16),
+                    label: Text(context.tr('reps')),
+                    icon: const Icon(Icons.repeat, size: 16),
                   ),
                 ],
                 selected: {instruccion.tipo},
@@ -385,11 +395,11 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                   decoration: InputDecoration(
                     border: const UnderlineInputBorder(),
                     labelText: instruccion.tipo == _TipoInstruccion.tiempo
-                        ? 'Duración'
-                        : 'Repeticiones',
+                        ? context.tr('duration')
+                        : context.tr('repetitions'),
                     suffixText: instruccion.tipo == _TipoInstruccion.tiempo
-                        ? 'seg'
-                        : 'rep',
+                        ? context.tr('seconds_short')
+                        : context.tr('reps_short'),
                   ),
                   validator: _validarNumero,
                 ),
@@ -405,7 +415,11 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.rutina == null ? 'Nueva Rutina' : 'Editar Rutina'),
+        title: Text(
+          widget.rutina == null
+              ? context.tr('new_routine')
+              : context.tr('edit_routine'),
+        ),
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
       ),
@@ -452,7 +466,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Error cargando imagen',
+                                context.tr('image_load_error'),
                                 style: TextStyle(
                                   color: ColoresTema.textoSecundario(context),
                                   fontSize: 12,
@@ -472,7 +486,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Sin imagen',
+                            context.tr('no_image'),
                             style: TextStyle(
                               color: ColoresTema.textoSecundario(context),
                               fontSize: 14,
@@ -488,16 +502,16 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
               child: TextButton.icon(
                 onPressed: _pickImage,
                 icon: const Icon(Icons.link),
-                label: const Text(' Pegar URL de foto'),
+                label: Text(context.tr('paste_photo_url')),
               ),
             ),
             const SizedBox(height: 24),
             TextFormField(
               controller: _nombreController,
               autofocus: true,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 border: UnderlineInputBorder(),
-                labelText: 'Nombre de la rutina',
+                labelText: context.tr('routine_name'),
               ),
               validator: _validarTexto,
             ),
@@ -508,10 +522,10 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _duracionController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         border: UnderlineInputBorder(),
-                        labelText: 'Duración',
-                        suffixText: 'seg',
+                        labelText: context.tr('duration'),
+                        suffixText: context.tr('seconds_short'),
                       ),
                       keyboardType: TextInputType.number,
                       validator: _validarCantidad,
@@ -522,9 +536,9 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _repeticionesController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         border: UnderlineInputBorder(),
-                        labelText: 'Repeticiones',
+                        labelText: context.tr('repetitions'),
                       ),
                       keyboardType: TextInputType.number,
                       validator: _validarCantidad,
@@ -538,7 +552,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             Row(
               children: [
                 Text(
-                  'Instrucciones',
+                  context.tr('instructions'),
                   style: TextStyle(
                     fontSize: 16,
                     color: ColoresTema.acento(context),
@@ -548,15 +562,14 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                 TextButton.icon(
                   onPressed: _agregarInstruccion,
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Agregar'),
+                  label: Text(context.tr('add')),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             if (_instrucciones.isEmpty)
               Text(
-                'Sin instrucciones. Al agregarlas, se omiten la duración y '
-                'repeticiones de arriba: la rutina usará la suma de cada paso.',
+                context.tr('no_instructions_hint'),
                 style: TextStyle(
                   color: ColoresTema.textoSecundario(context),
                   fontSize: 13,
@@ -564,8 +577,14 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
               )
             else ...[
               Text(
-                'Total: ${_suma((i) => i.tipo == _TipoInstruccion.tiempo)} seg · '
-                '${_suma((i) => i.tipo == _TipoInstruccion.repeticiones)} rep',
+                context.tr(
+                  'total_instructions',
+                  params: {
+                    'sec': '${_suma((i) => i.tipo == _TipoInstruccion.tiempo)}',
+                    'reps':
+                        '${_suma((i) => i.tipo == _TipoInstruccion.repeticiones)}',
+                  },
+                ),
                 style: TextStyle(
                   color: ColoresTema.acento(context),
                   fontWeight: FontWeight.bold,
@@ -580,7 +599,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             Row(
               children: [
                 Text(
-                  'Descripción',
+                  context.tr('description'),
                   style: TextStyle(
                     fontSize: 16,
                     color: ColoresTema.acento(context),
@@ -593,14 +612,14 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                       setState(() => _editandoDescripcion = false);
                     },
                     icon: const Icon(Icons.visibility, size: 20),
-                    tooltip: 'Previsualizar',
+                    tooltip: context.tr('preview'),
                     color: ColoresTema.acento(context),
                   )
                 else
                   TextButton.icon(
                     onPressed: _editarDescripcion,
                     icon: const Icon(Icons.edit, size: 16),
-                    label: const Text('Editar'),
+                    label: Text(context.tr('edit')),
                   ),
               ],
             ),
@@ -620,15 +639,15 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                     ? TextFormField(
                         controller: _descriptionController,
                         focusNode: _descripcionFocus,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: InputBorder.none,
-                          hintText: 'Escribe en Markdown...',
+                          hintText: context.tr('write_markdown'),
                         ),
                         maxLines: null,
                       )
                     : (_descriptionController.text.trim().isEmpty
                           ? Text(
-                              'Sin descripción. Toca para agregar Markdown.',
+                              context.tr('no_description_hint'),
                               style: TextStyle(
                                 color: ColoresTema.textoSecundario(context),
                               ),
@@ -682,7 +701,10 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
             if (widget.rutina == null) ...[
               const SizedBox(height: 24),
               Text(
-                'Workouts (${_workoutIds.length} seleccionados)',
+                context.tr(
+                  'workouts_selected_count',
+                  params: {'n': '${_workoutIds.length}'},
+                ),
                 style: TextStyle(
                   fontSize: 16,
                   color: ColoresTema.acento(context),
@@ -692,9 +714,7 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
               Consumer<WorkoutService>(
                 builder: (context, workoutService, _) {
                   if (workoutService.workouts.isEmpty) {
-                    return const Text(
-                      'No hay workouts. Crea uno desde la pestaña Workouts.',
-                    );
+                    return Text(context.tr('no_workouts_tab_hint'));
                   }
                   return Column(
                     children: workoutService.workouts.map((w) {
@@ -723,9 +743,9 @@ class _RutinaFormScreenState extends State<RutinaFormScreen> {
                 backgroundColor: const Color(0xFF6B8E5A),
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              child: const Text(
-                'Guardar Rutina',
-                style: TextStyle(fontSize: 16),
+              child: Text(
+                context.tr('save_routine'),
+                style: const TextStyle(fontSize: 16),
               ),
             ),
           ],

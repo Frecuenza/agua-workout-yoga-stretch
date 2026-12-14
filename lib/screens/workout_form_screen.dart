@@ -8,6 +8,7 @@ import 'rutina_form_screen.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
 import '../utils/colores_tema.dart';
+import '../l10n/app_strings.dart';
 import '../widgets/imagen_remota.dart';
 
 class WorkoutFormScreen extends StatefulWidget {
@@ -117,7 +118,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: false,
-      barrierLabel: 'Agregar rutinas',
+      barrierLabel: context.tr('add_routines'),
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
         return Material(
           color: Theme.of(dialogContext).colorScheme.surface,
@@ -135,10 +136,10 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
 
               return Scaffold(
                 appBar: AppBar(
-                  title: const Text('Agregar rutinas'),
+                  title: Text(context.tr('add_routines')),
                   leading: IconButton(
                     icon: const Icon(Icons.close),
-                    tooltip: 'Cerrar',
+                    tooltip: context.tr('close'),
                     onPressed: () => Navigator.pop(dialogContext),
                   ),
                 ),
@@ -150,21 +151,18 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                       children: [
                         TextField(
                           controller: _buscarRutinaController,
-                          decoration: const InputDecoration(
-                            labelText: 'Buscar rutina',
-                            prefixIcon: Icon(Icons.search),
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: context.tr('search_routine'),
+                            prefixIcon: const Icon(Icons.search),
+                            border: const OutlineInputBorder(),
                           ),
                           onChanged: (_) =>
                               setStateDialog(() => _limiteRutinas = 10),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Solo sin asignar'),
-                          subtitle: const Text(
-                            'Al desactivarlo se muestran todas, menos las ya '
-                            'agregadas a este workout.',
-                          ),
+                          title: Text(context.tr('only_unassigned')),
+                          subtitle: Text(context.tr('only_unassigned_sub')),
                           value: _soloSinAsignar,
                           onChanged: (value) => setStateDialog(() {
                             _soloSinAsignar = value;
@@ -174,8 +172,10 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                         const SizedBox(height: 8),
                         Expanded(
                           child: visibles.isEmpty
-                              ? const Center(
-                                  child: Text('No hay rutinas para mostrar.'),
+                              ? Center(
+                                  child: Text(
+                                    context.tr('no_routines_to_show'),
+                                  ),
                                 )
                               : ListView.builder(
                                   itemCount: visibles.length,
@@ -184,7 +184,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                                     final detalle = [
                                       _subtitulo(r),
                                       if (asignadaAOtros(r))
-                                        'En otros workouts',
+                                        context.tr('in_other_workouts'),
                                     ].where((s) => s.isNotEmpty).join(' · ');
                                     return CheckboxListTile(
                                       value: _seleccionRutinas.contains(r.id),
@@ -218,7 +218,12 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                             child: TextButton(
                               onPressed: () =>
                                   setStateDialog(() => _limiteRutinas += 10),
-                              child: Text('Cargar más ($restantes restantes)'),
+                              child: Text(
+                                context.tr(
+                                  'load_more_remaining',
+                                  params: {'n': '$restantes'},
+                                ),
+                              ),
                             ),
                           ),
                         const SizedBox(height: 8),
@@ -235,7 +240,12 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                                   });
                                   Navigator.pop(dialogContext);
                                 },
-                          child: Text('Agregar (${_seleccionRutinas.length})'),
+                          child: Text(
+                            context.tr(
+                              'add_count',
+                              params: {'n': '${_seleccionRutinas.length}'},
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -271,8 +281,10 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
   }
 
   String _subtitulo(Rutina r) => [
-    if (r.duracion > 0) '${r.duracion} seg',
-    if (r.repeticiones > 0) '${r.repeticiones} rep',
+    if (r.duracion > 0)
+      context.tr('seconds_chip', params: {'n': '${r.duracion}'}),
+    if (r.repeticiones > 0)
+      context.tr('reps_chip', params: {'n': '${r.repeticiones}'}),
   ].join(' · ');
 
   @override
@@ -286,7 +298,9 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.workout == null ? 'Nuevo Workout' : 'Editar Workout',
+          widget.workout == null
+              ? context.tr('new_workout')
+              : context.tr('edit_workout'),
         ),
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
@@ -303,18 +317,19 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                   children: [
                     TextFormField(
                       controller: _nombreController,
-                      decoration: const InputDecoration(
-                        border: UnderlineInputBorder(),
-                        labelText: 'Nombre del workout',
+                      decoration: InputDecoration(
+                        border: const UnderlineInputBorder(),
+                        labelText: context.tr('workout_name'),
                       ),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty ? 'Requerido' : null,
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? context.tr('required')
+                          : null,
                     ),
                     const SizedBox(height: 24),
                     Row(
                       children: [
                         Text(
-                          'Referencia',
+                          context.tr('reference'),
                           style: TextStyle(
                             fontSize: 16,
                             color: ColoresTema.acento(context),
@@ -326,7 +341,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                             onPressed: () =>
                                 setState(() => _editandoDescripcion = false),
                             icon: const Icon(Icons.visibility, size: 20),
-                            tooltip: 'Previsualizar',
+                            tooltip: context.tr('preview'),
                             color: ColoresTema.acento(context),
                           )
                         else
@@ -334,7 +349,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                             onPressed: () =>
                                 setState(() => _editandoDescripcion = true),
                             icon: const Icon(Icons.edit, size: 16),
-                            label: const Text('Editar'),
+                            label: Text(context.tr('edit')),
                           ),
                       ],
                     ),
@@ -357,15 +372,15 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                         child: _editandoDescripcion
                             ? TextFormField(
                                 controller: _descripcionController,
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   border: InputBorder.none,
-                                  hintText: 'Notas, ajustes o referencias para este workout...',
+                                  hintText: context.tr('workout_notes_hint'),
                                 ),
                                 maxLines: null,
                               )
                             : (_descripcionController.text.trim().isEmpty
                                   ? Text(
-                                      'Sin referencia. Toca para agregar notas.',
+                                      context.tr('no_reference_hint'),
                                       style: TextStyle(
                                         color: ColoresTema.textoSecundario(
                                           context,
@@ -428,7 +443,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Orden de ejecución',
+                        context.tr('execution_order'),
                         style: TextStyle(
                           fontSize: 16,
                           color: ColoresTema.acento(context),
@@ -436,7 +451,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                       ),
                       if (seleccionadas.isNotEmpty)
                         Text(
-                          'Arrastrá ⋮≡ para cambiar el orden y tocá una rutina para editarla.',
+                          context.tr('execution_order_hint'),
                           style: TextStyle(
                             fontSize: 12,
                             color: ColoresTema.textoSecundario(context),
@@ -447,12 +462,10 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                 ),
               ),
               if (seleccionadas.isEmpty)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      'Marcá rutinas más abajo para que aparezcan aquí.',
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(context.tr('no_routines_marked')),
                   ),
                 )
               else
@@ -524,7 +537,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                             ),
                             trailing: IconButton(
                               icon: const Icon(Icons.close),
-                              tooltip: 'Quitar del workout',
+                              tooltip: context.tr('remove_from_workout'),
                               onPressed: () => _toggleRutina(r.id, false),
                             ),
                           ),
@@ -548,7 +561,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                   child: Row(
                     children: [
                       Text(
-                        'Agregar rutinas',
+                        context.tr('add_routines'),
                         style: TextStyle(
                           fontSize: 16,
                           color: ColoresTema.acento(context),
@@ -560,7 +573,7 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                             ? null
                             : _abrirDialogoAgregarRutinas,
                         icon: const Icon(Icons.add),
-                        label: const Text('Agregar'),
+                        label: Text(context.tr('add')),
                       ),
                     ],
                   ),
@@ -571,10 +584,8 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     rutinas.isEmpty
-                        ? 'No hay rutinas. Crea algunas primero.'
-                        : 'Por defecto se muestran las rutinas que no están '
-                              'en ningún workout. Buscá o cambiá el filtro para '
-                              'ver el resto.',
+                        ? context.tr('workout_no_routines_hint')
+                        : context.tr('workout_routines_hint'),
                     style: TextStyle(
                       fontSize: 12,
                       color: ColoresTema.textoSecundario(context),
@@ -591,9 +602,9 @@ class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
                       backgroundColor: const Color(0xFF6B8E5A),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    child: const Text(
-                      'Guardar Workout',
-                      style: TextStyle(fontSize: 16),
+                    child: Text(
+                      context.tr('save_workout'),
+                      style: const TextStyle(fontSize: 16),
                     ),
                   ),
                 ),

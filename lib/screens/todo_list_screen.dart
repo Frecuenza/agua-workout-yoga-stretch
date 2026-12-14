@@ -8,6 +8,8 @@ import '../services/config_service.dart';
 import '../services/rutina_service.dart';
 import '../services/todo_service.dart';
 import '../services/workout_service.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/locale_service.dart';
 import '../utils/duracion_workout.dart';
 import 'workout_player_screen.dart';
 
@@ -18,7 +20,7 @@ class TodoListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Plan'),
+        title: Text(context.tr('plan_title')),
         backgroundColor: const Color(0xFF6B8E5A),
         foregroundColor: Colors.white,
       ),
@@ -39,12 +41,12 @@ class TodoListScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Sin planes',
+                      context.tr('no_plans'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Deslizá un workout hacia la derecha para agregarlo a un plan.',
+                      context.tr('no_plans_hint'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.outline,
@@ -147,11 +149,11 @@ class TodoListScreen extends StatelessWidget {
                             ),
                             title: Text(workout.nombre),
                             subtitle: Text(
-                              '${rutinas.length} rut · ${formatearDuracionTotal(totalSegundos)}',
+                              '${context.tr('routine_count_short', params: {'n': '${rutinas.length}'})} · ${formatearDuracionTotal(totalSegundos, lang: context.read<LocaleService>().language)}',
                             ),
                             trailing: IconButton(
                               icon: const Icon(Icons.play_arrow_rounded),
-                              tooltip: 'Iniciar',
+                              tooltip: context.tr('start_workout'),
                               onPressed: rutinas.isEmpty
                                   ? null
                                   : () => Navigator.push(
@@ -201,7 +203,7 @@ Future<void> mostrarDialogoAgregarTodo(
     context: context,
     builder: (context) {
       return AlertDialog(
-        title: const Text('Agregar al plan'),
+        title: Text(context.tr('add_to_plan')),
         content: ValueListenableBuilder<String?>(
           valueListenable: seleccionada,
           builder: (context, sel, _) {
@@ -240,10 +242,10 @@ Future<void> mostrarDialogoAgregarTodo(
                     controller: controller,
                     autofocus: true,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Nombre del plan',
-                      hintText: 'Ej: Lunes',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr('plan_name'),
+                      hintText: context.tr('plan_name_hint'),
+                      border: const OutlineInputBorder(),
                     ),
                     onChanged: (v) {
                       final t = v.trim();
@@ -259,11 +261,11 @@ Future<void> mostrarDialogoAgregarTodo(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(context.tr('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Agregar'),
+            child: Text(context.tr('add')),
           ),
         ],
       );
