@@ -1,7 +1,7 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "apkUrl": "https://github.com/Frecuenza/workout-yoga-stretch/releases/download/v1.0.0/Workout-Yoga-Stretch-v1.0.0.apk",
-  "sha256": "394e1cadf42890902183e7ead2ca959b0a82f6d801e47f64eda23724300c10e3",
-  "notes": "Versión inicial."
+  "versionCode": 2,
+  "versionName": "1.0.1",
+  "apkUrl": "https://github.com/Frecuenza/workout-yoga-stretch/releases/download/v1.0.1/Workout-Yoga-Stretch-v1.0.1.apk",
+  "sha256": "822da358e2ab8cc5746d120eb116d26847f13d6553b3f5c25ad6c8601de9fb8a",
+  "notes": "Lectura de título y descripción por defecto."
 }
