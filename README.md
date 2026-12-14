@@ -172,44 +172,7 @@ flutter test
 flutter analyze
 ```
 
-### Release signing and builds
-
-Signing credentials are read from environment variables or from `android/key.properties` (ignored by Git — never commit keystores or passwords):
-
-- `ANDROID_KEYSTORE_PATH` / `storeFile`
-- `ANDROID_KEYSTORE_PASSWORD` / `storePassword`
-- `ANDROID_KEY_ALIAS` / `keyAlias`
-- `ANDROID_KEY_PASSWORD` / `keyPassword`
-
-Build a signed APK for direct distribution and print its SHA-256 and certificate fingerprint:
-
-```bash
-./tool/build_release_apk.sh
-```
-
-Or build directly:
-
-```bash
-flutter build apk --release
-```
-
-Build an Android App Bundle (AAB) for Google Play:
-
-```bash
-flutter build appbundle --release
-```
-
-Generated artifacts:
-
-- APK: `build/app/outputs/flutter-apk/app-release.apk`
-- AAB: `build/app/outputs/bundle/release/app-release.aab`
-
-Optional update checks use a JSON manifest (see [`tool/update.json.example`](tool/update.json.example)); the app only opens the download URL in the browser and never installs an APK silently. URLs can be configured at build time with `--dart-define`:
-
-- `APP_UPDATE_MANIFEST_URL`
-- `APP_WEBSITE_URL`
-- `APP_PRIVACY_POLICY_URL`
-- `APP_SIGNING_CERT_SHA256`
+Optional update checks use a JSON manifest; the app only opens the download URL in the browser and never installs an APK silently.
 
 ## Project structure
 
@@ -224,9 +187,6 @@ lib/
 └── utils/                     # Theme colors, duration helpers, URL/name helpers
 examples/
 └── rutinas_yoga_basicas.csv   # Ready-to-import starter yoga plan
-tool/
-├── build_release_apk.sh       # Signed APK build + SHA-256 + cert info
-└── update.json.example        # Update manifest example
 ```
 
 ## Data, privacy, and permissions
