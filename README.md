@@ -138,8 +138,8 @@ flutter doctor -v
 ### Run locally
 
 ```bash
-git clone https://gitlab.com/tool-a/rutina-workout.git
-cd rutina-workout
+git clone https://github.com/Frecuenza/workout-yoga-stretch.git
+cd workout-yoga-stretch
 flutter pub get
 ```
 
@@ -244,4 +244,4 @@ MIT License. See [LICENSE](LICENSE).
 
 ## Repository
 
-- GitLab: <https://gitlab.com/tool-a/rutina-workout>
+- GitHub: <https://github.com/Frecuenza/workout-yoga-stretch>
