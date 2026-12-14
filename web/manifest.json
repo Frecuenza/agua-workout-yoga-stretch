@@ -1,11 +1,11 @@
 {
-    "name": "Frecuenza Workout",
-    "short_name": "Frecuenza Workout",
+    "name": "Workout Yoga Stretch",
+    "short_name": "Workout Yoga Stretch",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Flexible workout, yoga, and stretching routine planner with interval timer, voice coaching, and CSV import.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
