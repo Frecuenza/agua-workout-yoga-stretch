@@ -60,7 +60,7 @@ Workout Yoga Stretch lets you create your own routines, combine them into workou
 - **Routine builder**: create and edit routines with a name, image URL, Markdown description, and numbered instructions. Each step is defined by either **duration in seconds** or **repetitions** — never both in the same step. Steps can be reordered and removed, and totals are calculated automatically.
 - **Workout builder**: group routines into workouts, reorder them in the exact execution sequence, add Markdown reference notes (also editable after completing a workout), override the rest time per workout, and see an estimated total duration.
 - **Plans to build habits**: organize workouts into named plans (for example, by day or program), reorder plans and workouts, and start any workout directly from the Plan tab.
-- **Starter yoga plan included**: the repository ships with a ready-to-import CSV at [`examples/rutinas_yoga_basicas.csv`](examples/rutinas_yoga_basicas.csv) containing five foundational yoga poses with images, Markdown descriptions, and step-by-step instructions, grouped into two starter workouts.
+- **Ready-to-import plans included**: the repository ships with example CSVs in [`examples/`](examples/) (beginner yoga, desk mobility, back and hips, no-equipment strength, and before-sleep) in English, Spanish, and Portuguese (`.en.csv`, `.es.csv`, `.pt-BR.csv`). Each file includes images, Markdown descriptions, and step-by-step instructions.
 - **Full-screen workout player**: preparation countdown, automatic or manual advance, previous/next controls, rest screens between routines with a preview of the next routine, pause/resume, skip rest, and the option to continue from where you left off. Includes an image-only mode that hides the panel so you can follow the pose photo full screen.
 - **Audio and voice coaching**: subtle countdown tones, repetition beeps, a clear end-of-step cue, and a distinct final gong. Optional text-to-speech reads titles/descriptions during preparation and rest, and reads each instruction when its step starts. Voice speed is adjustable from 0.5× to 1.5× (default 0.7×), and the app follows your device language automatically or the language selected in Settings.
 - **Progress stats**: track completed workouts, total minutes, current and best streaks, workouts this week, a 7-day consistency chart, and your recent workout history.
@@ -102,7 +102,7 @@ sha256sum "Workout-Yoga-Stretch-v${VERSION}.apk"
 4. **Start training**: press ▶ on a workout or plan item. Use the player controls to pause, skip, go back, adjust rest, or switch to image-only mode.
 5. **Review progress**: check the **Stats** tab for totals, streaks, the weekly chart, and history.
 
-To try the included starter yoga content, open **Config. → Importar rutinas (CSV)**, select [`examples/rutinas_yoga_basicas.csv`](examples/rutinas_yoga_basicas.csv), and confirm. The poses and starter workouts are created automatically.
+To try an included plan, open **Config. → Importar rutinas (CSV)**, pick one of the CSV files in [`examples/`](examples/) for your language, and confirm. The routines and workouts are created automatically.
 
 ### Default timer settings
 
@@ -237,8 +237,12 @@ lib/
 ├── widgets/                   # Cached remote image with proxy fallback
 └── utils/                     # Theme colors, duration helpers, URL/name helpers
 docs/screenshots/              # Presentation screenshots used in this README
-examples/
-└── rutinas_yoga_basicas.csv   # Ready-to-import starter yoga plan
+examples/                     # Ready-to-import plans (EN/ES/PT-BR)
+├── beginner-yoga-10-min.*.csv
+├── desk-mobility.*.csv
+├── back-and-hips.*.csv
+├── no-equipment-strength.*.csv
+└── before-sleep.*.csv
 ```
 
 ## Data, privacy, and permissions
