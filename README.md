@@ -2,6 +2,8 @@
 
 **A flexible workout planner, interval timer, and voice-guided routine companion for yoga, stretching, strength training, mobility, and any time- or repetition-based exercise — built with Flutter for Android and Web.**
 
+Part of the [Frecuenza.one](https://frecuenza.one) Matrix project.
+
 Workout Yoga Stretch lets you create your own routines, combine them into workouts, organize them into reusable plans, and follow along with a full-screen player, audio cues, and hands-free voice coaching. Everything is stored locally on your device: no account, no backend, no ads, and no tracking.
 
 ![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)
