@@ -5,8 +5,8 @@ class AppInfo {
   static const String appName = 'Workout Yoga Stretch';
   // Developer: Frecuenza (internal credit).
   static const String developer = 'Frecuenza';
-  static const String versionName = '1.0.2';
-  static const int versionCode = 3;
+  static const String versionName = '1.0.3';
+  static const int versionCode = 4;
 
   /// URL base configurable para servicios propios (sin implementar pagos/IA).
   static const String serverBaseUrl = String.fromEnvironment(
