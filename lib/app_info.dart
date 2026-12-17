@@ -5,8 +5,8 @@ class AppInfo {
   static const String appName = 'Agua';
   // Developer: Frecuenza (internal credit).
   static const String developer = 'Frecuenza';
-  static const String versionName = '1.0.4';
-  static const int versionCode = 5;
+  static const String versionName = '1.0.5';
+  static const int versionCode = 6;
 
   /// URL base configurable para servicios propios (sin implementar pagos/IA).
   static const String serverBaseUrl = String.fromEnvironment(

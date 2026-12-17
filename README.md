@@ -79,7 +79,7 @@ Agua is distributed as an Android APK that you can install directly on your devi
 Set the version of the APK you downloaded:
 
 ```bash
-VERSION=1.0.4
+VERSION=1.0.5
 ```
 
 1. Download the latest `Agua-v${VERSION}.apk` from the [Releases](https://github.com/Frecuenza/agua-workout-yoga-stretch/releases/latest) page.
