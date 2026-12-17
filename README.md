@@ -1,8 +1,8 @@
-# Workout Yoga Stretch
+# Agua
 
 **A [Frecuenza.one](https://frecuenza.one) Matrix project** — a flexible workout planner, interval timer, and voice-guided routine companion for yoga, stretching, strength training, mobility, and any time- or repetition-based exercise, built with Flutter for Android and Web.
 
-Workout Yoga Stretch lets you create your own routines, combine them into workouts, organize them into reusable plans, and follow along with a full-screen player, audio cues, and hands-free voice coaching. Everything is stored locally on your device: no account, no backend, no ads, and no tracking.
+Agua lets you create your own routines, combine them into workouts, organize them into reusable plans, and follow along with a full-screen player, audio cues, and hands-free voice coaching. Everything is stored locally on your device: no account, no backend, no ads, and no tracking.
 
 ![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
@@ -71,27 +71,27 @@ Workout Yoga Stretch lets you create your own routines, combine them into workou
 
 ## Download and install (Android APK)
 
-Workout Yoga Stretch is distributed as an Android APK that you can install directly on your device.
+Agua is distributed as an Android APK that you can install directly on your device.
 
 **Requirements:** Android 7.0 (API 24) or newer.
 
 Set the version of the APK you downloaded:
 
 ```bash
-VERSION=1.0.3
+VERSION=1.0.4
 ```
 
-1. Download the latest `Workout-Yoga-Stretch-v${VERSION}.apk` from the [Releases](https://github.com/Frecuenza/workout-yoga-stretch/releases/latest) page.
+1. Download the latest `Agua-v${VERSION}.apk` from the [Releases](https://github.com/Frecuenza/workout-yoga-stretch/releases/latest) page.
 2. Open the downloaded file on your Android device.
 3. If Android asks, allow installing from this source (for example, your browser or file manager): **Settings → Apps → Special access → Install unknown apps**.
-4. Tap **Install**, then open **Workout Yoga Stretch**.
+4. Tap **Install**, then open **Agua**.
 
 **Updating:** install the newer APK over the existing app. Your routines, workouts, plans, and stats are kept when updating. Uninstalling the app removes all local data.
 
 **Optional integrity check:** compare the APK's SHA-256 with the value published in the release notes:
 
 ```bash
-sha256sum "Workout-Yoga-Stretch-v${VERSION}.apk"
+sha256sum "Agua-v${VERSION}.apk"
 ```
 
 ## Quick start

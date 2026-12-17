@@ -2,11 +2,11 @@
 ///
 /// Mantener en sync con `pubspec.yaml` version.
 class AppInfo {
-  static const String appName = 'Workout Yoga Stretch';
+  static const String appName = 'Agua';
   // Developer: Frecuenza (internal credit).
   static const String developer = 'Frecuenza';
-  static const String versionName = '1.0.3';
-  static const int versionCode = 4;
+  static const String versionName = '1.0.4';
+  static const int versionCode = 5;
 
   /// URL base configurable para servicios propios (sin implementar pagos/IA).
   static const String serverBaseUrl = String.fromEnvironment(

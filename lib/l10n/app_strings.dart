@@ -89,9 +89,9 @@ class AppStrings {
   static const Map<String, Map<AppLanguage, String>> _t = {
     // General
     'app_title': {
-      AppLanguage.es: 'Workout Yoga Stretch',
-      AppLanguage.en: 'Workout Yoga Stretch',
-      AppLanguage.pt: 'Workout Yoga Stretch',
+      AppLanguage.es: 'Agua',
+      AppLanguage.en: 'Agua',
+      AppLanguage.pt: 'Agua',
     },
     'cancel': {
       AppLanguage.es: 'Cancelar',

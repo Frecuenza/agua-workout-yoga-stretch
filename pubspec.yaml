@@ -1,5 +1,5 @@
 name: yoga_app
-description: "Workout Yoga Stretch: flexible workout, yoga, and stretching routine planner with interval timer, voice coaching, and CSV import."
+description: "Agua: flexible workout, yoga, and stretching routine planner with interval timer, voice coaching, and CSV import."
 repository: https://github.com/Frecuenza/workout-yoga-stretch
 homepage: https://github.com/Frecuenza/workout-yoga-stretch
 issue_tracker: https://github.com/Frecuenza/workout-yoga-stretch/issues
@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: ^3.14.0

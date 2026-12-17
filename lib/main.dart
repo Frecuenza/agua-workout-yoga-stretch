@@ -91,7 +91,7 @@ class MyApp extends StatelessWidget {
     final modoNoche = context.watch<ThemeService>().modoNoche;
     final locale = context.watch<LocaleService>().locale;
     return MaterialApp(
-      title: 'Workout Yoga Stretch',
+      title: 'Agua',
       debugShowCheckedModeBanner: false,
       locale: locale,
       supportedLocales: AppStrings.supportedLocales,

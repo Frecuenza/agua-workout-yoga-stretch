@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.3",
-  "apkUrl": "https://github.com/Frecuenza/workout-yoga-stretch/releases/download/v1.0.3/Workout-Yoga-Stretch-v1.0.3.apk",
-  "sha256": "b3fc037287bc741660e5a5864b41c13522194461e2e370f3ade23847a725d71d",
-  "notes": "Updated app logo."
+  "versionCode": 5,
+  "versionName": "1.0.4",
+  "apkUrl": "https://github.com/Frecuenza/workout-yoga-stretch/releases/download/v1.0.4/Agua-v1.0.4.apk",
+  "sha256": "d26b69e8b1b3279a21e704b9423c4a9d00b2f317797287d849b227691b96ed6e",
+  "notes": "Renamed app to Agua and updated logo and example plans."
 }
