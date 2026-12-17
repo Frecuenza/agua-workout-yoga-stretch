@@ -81,7 +81,7 @@ Set the version of the APK you downloaded:
 VERSION=1.0.4
 ```
 
-1. Download the latest `Agua-v${VERSION}.apk` from the [Releases](https://github.com/Frecuenza/workout-yoga-stretch/releases/latest) page.
+1. Download the latest `Agua-v${VERSION}.apk` from the [Releases](https://github.com/Frecuenza/agua-workout-yoga-stretch/releases/latest) page.
 2. Open the downloaded file on your Android device.
 3. If Android asks, allow installing from this source (for example, your browser or file manager): **Settings → Apps → Special access → Install unknown apps**.
 4. Tap **Install**, then open **Agua**.
@@ -189,8 +189,8 @@ flutter doctor -v
 ### Run locally
 
 ```bash
-git clone https://github.com/Frecuenza/workout-yoga-stretch.git
-cd workout-yoga-stretch
+git clone https://github.com/Frecuenza/agua-workout-yoga-stretch.git
+cd agua-workout-yoga-stretch
 flutter pub get
 ```
 
@@ -260,4 +260,4 @@ MIT License. See [LICENSE](LICENSE).
 
 ## Repository
 
-- GitHub: <https://github.com/Frecuenza/workout-yoga-stretch>
+- GitHub: <https://github.com/Frecuenza/agua-workout-yoga-stretch>

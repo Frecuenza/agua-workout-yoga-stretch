@@ -17,7 +17,7 @@ class AppInfo {
   /// JSON de actualización: {versionCode, versionName, apkUrl, notes, sha256}
   static const String updateManifestUrl = String.fromEnvironment(
     'APP_UPDATE_MANIFEST_URL',
-    defaultValue: 'https://raw.githubusercontent.com/Frecuenza/workout-yoga-stretch/main/update.json',
+    defaultValue: 'https://raw.githubusercontent.com/Frecuenza/agua-workout-yoga-stretch/main/update.json',
   );
 
   static const String websiteUrl = String.fromEnvironment(

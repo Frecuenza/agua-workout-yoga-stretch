@@ -137,7 +137,7 @@ data = {
     'versionCode': version_code,
     'versionName': version_name,
     'apkUrl': (
-        'https://github.com/Frecuenza/workout-yoga-stretch/releases/'
+        'https://github.com/Frecuenza/agua-workout-yoga-stretch/releases/'
         f'download/v{version_name}/Agua-v{version_name}.apk'
     ),
     'sha256': sha256,
