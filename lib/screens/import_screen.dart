@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../l10n/app_strings.dart';
 import '../l10n/locale_service.dart';
+import '../services/csv_export_service.dart';
 import '../services/csv_import_service.dart';
 import '../services/rutina_service.dart';
 import '../services/workout_service.dart';
@@ -21,6 +23,7 @@ class _ImportScreenState extends State<ImportScreen> {
   bool _actualizar = false;
   bool _borrarExistentes = false;
   bool _importando = false;
+  bool _exportando = false;
   CsvImportResult? _resultado;
   String? _error;
 
@@ -96,6 +99,45 @@ class _ImportScreenState extends State<ImportScreen> {
         _error = context.tr('import_error', params: {'error': '$e'});
         _importando = false;
       });
+    }
+  }
+
+  Future<void> _exportarCsv() async {
+    setState(() => _exportando = true);
+    try {
+      final rutinas = context.read<RutinaService>().rutinas;
+      final workouts = context.read<WorkoutService>().workouts;
+      if (rutinas.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('export_csv_empty'))),
+        );
+        return;
+      }
+
+      final csv = CsvExportService.exportar(rutinas: rutinas, workouts: workouts);
+      final archivo = XFile.fromData(
+        utf8.encode(csv),
+        mimeType: 'text/csv',
+      );
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [archivo],
+          fileNameOverrides: ['agua-rutinas.csv'],
+          subject: context.tr('export_csv_subject'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('export_csv_error', params: {'error': '$e'}),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _exportando = false);
     }
   }
 
@@ -209,6 +251,42 @@ class _ImportScreenState extends State<ImportScreen> {
               onChanged: _importando
                   ? null
                   : (value) => setState(() => _borrarExistentes = value),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr('export_csv_title'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    context.tr('export_csv_desc'),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _exportando ? null : _exportarCsv,
+                    icon: _exportando
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.ios_share),
+                    label: Text(
+                      _exportando
+                          ? context.tr('exporting_csv')
+                          : context.tr('export_csv_button'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 24),

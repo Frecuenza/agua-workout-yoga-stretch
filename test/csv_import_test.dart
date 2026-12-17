@@ -256,13 +256,12 @@ void main() {
     },
   );
 
-  test('el CSV de ejemplo importa 5 rutinas con instrucciones', () async {
+  test('el CSV de ejemplo importa 6 rutinas con instrucciones', () async {
     SharedPreferences.setMockInitialValues({});
     final rutinas = RutinaService();
     final workouts = WorkoutService();
     final service = CsvImportService(rutinas, workouts);
-    final contenido = File('examples/rutinas_yoga_basicas.csv')
-        .readAsStringSync();
+    final contenido = File('examples/antes-de-dormir.es.csv').readAsStringSync();
 
     final result = await service.importar(
       contenido,
@@ -270,7 +269,7 @@ void main() {
     );
 
     expect(result.hayErrores, isFalse);
-    expect(result.creadas, 5);
+    expect(result.creadas, 6);
     expect(rutinas.rutinas.every((r) => r.tieneInstrucciones), isTrue);
     expect(
       rutinas.rutinas.every((r) => r.fotoPath?.startsWith('https://') ?? false),
@@ -278,7 +277,7 @@ void main() {
     );
     expect(
       workouts.workouts.map((w) => w.nombre),
-      containsAll(['Yoga básico', 'Rutina matutina']),
+      contains('Antes de dormir'),
     );
   });
 

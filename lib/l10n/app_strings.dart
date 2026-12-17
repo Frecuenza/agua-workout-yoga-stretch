@@ -684,6 +684,44 @@ class AppStrings {
       AppLanguage.en: 'Select CSV file',
       AppLanguage.pt: 'Selecionar arquivo CSV',
     },
+    'export_csv_title': {
+      AppLanguage.es: 'Exportar rutinas (CSV)',
+      AppLanguage.en: 'Export routines (CSV)',
+      AppLanguage.pt: 'Exportar rotinas (CSV)',
+    },
+    'export_csv_desc': {
+      AppLanguage.es:
+          'Genera un CSV con todas tus rutinas y sus workouts, en el mismo formato que usa la importación. Podés compartirlo o guardarlo donde quieras.',
+      AppLanguage.en:
+          'Generate a CSV with all your routines and their workouts, in the same format used for import. You can share it or save it anywhere.',
+      AppLanguage.pt:
+          'Gere um CSV com todas as suas rotinas e seus workouts, no mesmo formato usado na importação. Você pode compartilhar ou salvar onde quiser.',
+    },
+    'export_csv_button': {
+      AppLanguage.es: 'Exportar CSV',
+      AppLanguage.en: 'Export CSV',
+      AppLanguage.pt: 'Exportar CSV',
+    },
+    'exporting_csv': {
+      AppLanguage.es: 'Exportando...',
+      AppLanguage.en: 'Exporting...',
+      AppLanguage.pt: 'Exportando...',
+    },
+    'export_csv_empty': {
+      AppLanguage.es: 'No hay rutinas para exportar.',
+      AppLanguage.en: 'There are no routines to export.',
+      AppLanguage.pt: 'Não há rotinas para exportar.',
+    },
+    'export_csv_error': {
+      AppLanguage.es: 'Error al exportar: {error}',
+      AppLanguage.en: 'Export error: {error}',
+      AppLanguage.pt: 'Erro ao exportar: {error}',
+    },
+    'export_csv_subject': {
+      AppLanguage.es: 'Rutinas de Agua (CSV)',
+      AppLanguage.en: 'Agua routines (CSV)',
+      AppLanguage.pt: 'Rotinas do Agua (CSV)',
+    },
     'import_error': {
       AppLanguage.es: 'Error al importar: {error}',
       AppLanguage.en: 'Import error: {error}',

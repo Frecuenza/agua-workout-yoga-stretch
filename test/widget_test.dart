@@ -132,4 +132,41 @@ void main() {
     );
     expect(find.text('Borrar rutinas existentes'), findsOneWidget);
   });
+
+  testWidgets('el importador ofrece exportar las rutinas a CSV', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({'idioma_app': 'es'});
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => RutinaService()),
+          ChangeNotifierProvider(create: (_) => WorkoutService()),
+          ChangeNotifierProvider(create: (_) => ThemeService()),
+          ChangeNotifierProvider(create: (_) => ConfigService()),
+          ChangeNotifierProvider(create: (_) => TodoService()),
+          ChangeNotifierProvider(create: (_) => testLocaleService()),
+        ],
+        child: const MyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Importar rutinas (CSV)'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Importar rutinas (CSV)'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Exportar CSV'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Exportar rutinas (CSV)'), findsOneWidget);
+    expect(find.text('Exportar CSV'), findsOneWidget);
+  });
 }

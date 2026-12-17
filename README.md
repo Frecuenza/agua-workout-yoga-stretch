@@ -49,7 +49,7 @@ Agua lets you create your own routines, combine them into workouts, organize the
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/settings.webp" alt="Settings screen with language, timers, voice, and import options" width="300"><br>
-      <sub><b>Settings</b> — language, timers, voice coaching, CSV import, and updates.</sub>
+      <sub><b>Settings</b> — language, timers, voice coaching, CSV import/export, and updates.</sub>
     </td>
   </tr>
 </table>
@@ -65,6 +65,7 @@ Agua lets you create your own routines, combine them into workouts, organize the
 - **Audio and voice coaching**: subtle countdown tones, repetition beeps, a clear end-of-step cue, and a distinct final gong. Optional text-to-speech reads titles/descriptions during preparation and rest, and reads each instruction when its step starts. Voice speed is adjustable from 0.5× to 1.5× (default 0.7×), and the app follows your device language automatically or the language selected in Settings.
 - **Progress stats**: track completed workouts, total minutes, current and best streaks, workouts this week, a 7-day consistency chart, and your recent workout history.
 - **Bulk CSV import**: import routines and instructions in one file, link them to workouts by name (missing workouts are created automatically), choose to skip or update duplicates, and optionally replace existing routines before importing.
+- **CSV export**: share all routines as `agua-rutinas.csv` using the exact format accepted by the importer, including steps, descriptions, images, and workout links — ready to re-import or back up.
 - **Works offline**: routines, workouts, plans, settings, progress, and stats are stored locally with `shared_preferences`. Routine images are cached for offline viewing.
 - **Thoughtful Android experience**: keeps the screen on during an active workout, continues timing with the screen locked, and exposes previous/pause/next controls through a foreground notification and lock-screen media session.
 - **Customizable**: dark mode, rest time between routines, repetition interval, countdown seconds, instruction reading options, voice speed, and more.
@@ -168,6 +169,10 @@ Additional import behavior:
 - Enable **delete existing routines** to remove all routines (and their workout links) before importing; workouts themselves are kept.
 - A summary shows deleted, created, updated, skipped, workouts created, new links, and errors.
 
+### Export
+
+Open **Config. → Importar rutinas (CSV) → Exportar CSV** to share a CSV with every routine in the same format described above (header included). Descriptions and instruction text containing commas or line breaks are quoted automatically, workout links are joined with `|`, and instruction steps are written as `text:seg:N` / `text:rep:N`. The file can be shared to another app or saved, and imported again without changes.
+
 ## Build from source
 
 ### Requirements
@@ -232,7 +237,7 @@ lib/
 ├── main.dart                  # App bootstrap and providers
 ├── app_info.dart              # Version and configurable URLs
 ├── models/                    # Rutina, Workout, Instruccion, progress, stats
-├── services/                  # Local persistence, CSV import, TTS, audio, cache, updates
+├── services/                  # Local persistence, CSV import/export, TTS, audio, cache, updates
 ├── screens/                   # Plan, Workouts, Routines, Player, Stats, Settings, About
 ├── widgets/                   # Cached remote image with proxy fallback
 └── utils/                     # Theme colors, duration helpers, URL/name helpers
